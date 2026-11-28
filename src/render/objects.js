@@ -4,11 +4,11 @@ import { MAP_STYLES, PRINT_STYLE } from "../data/map-styles.js";
 import { dot, star } from "./canvas-utils.js";
 
 /**
- * Painters per object type. Each gets the square's origin (px, py) and centre (cx, cy), whether it is
- * drawn vertically, print (true in the print style), and two helpers:
- *   poly(points, rotate)  path through [dx, dy] offsets from the centre, swapped when rotate is true
- *   bar(length, thickness) [x, y, w, h] of a bar across the square, following `vertical`
- * Ramps also get `uphill` (+1: rises to the right/down, -1: to the left/up).
+ * Painters per object type, each drawing in its base orientation (drawObject rotates the canvas for
+ * turned objects). Each gets the square's origin (px, py) and centre (cx, cy), print (true in the
+ * print style), and two helpers:
+ *   poly(points)           path through [dx, dy] offsets from the centre
+ *   bar(length, thickness) [x, y, w, h] of an east-west bar centred in the square
  * Stroke is preset to the style's ink at width 2, fill to the floor colour.
  */
 const OBJECT_PAINTERS = {
@@ -24,25 +24,18 @@ const OBJECT_PAINTERS = {
     ctx.textBaseline = "middle";
     ctx.fillText("S", cx, cy + 1);
   },
-  bars(ctx, { style, cx, cy, vertical }) {
+  bars(ctx, { style, cx, cy }) {
     ctx.fillStyle = style.ink;
-    for (let i = 0; i < 5; i++) {
-      const t = -12 + i * 6;
-      vertical ? dot(ctx, cx, cy + t, 2.2) : dot(ctx, cx + t, cy, 2.2);
-    }
+    for (let i = 0; i < 5; i++) dot(ctx, cx - 12 + i * 6, cy, 2.2);
   },
-  stairs(ctx, { px, py, vertical }) {
+  stairs(ctx, { px, py }) {
+    // Treads run east-west, so you walk north-south.
     ctx.strokeRect(px + 3, py + 3, CELL - 6, CELL - 6);
     ctx.beginPath();
     for (let i = 1; i < 6; i++) {
       const t = 3 + (i * (CELL - 6)) / 6;
-      if (vertical) {
-        ctx.moveTo(px + t, py + 3);
-        ctx.lineTo(px + t, py + CELL - 3);
-      } else {
-        ctx.moveTo(px + 3, py + t);
-        ctx.lineTo(px + CELL - 3, py + t);
-      }
+      ctx.moveTo(px + 3, py + t);
+      ctx.lineTo(px + CELL - 3, py + t);
     }
     ctx.stroke();
   },
@@ -190,38 +183,26 @@ const OBJECT_PAINTERS = {
     ctx.lineTo(cx + 1, cy + 5);
     ctx.stroke();
   },
-  coffin(ctx, { style, vertical, print, poly }) {
+  coffin(ctx, { style, cx, cy, print, poly }) {
+    // Lies east-west with the head (narrow end) to the west.
     ctx.fillStyle = print ? "#fff" : "#5a3a22";
-    poly(
-      [
-        [-4, -13],
-        [4, -13],
-        [7, -6],
-        [4, 13],
-        [-4, 13],
-        [-7, -6],
-      ],
-      !vertical,
-    );
+    poly([
+      [-13, -4],
+      [-13, 4],
+      [-6, 7],
+      [13, 4],
+      [13, -4],
+      [-6, -7],
+    ]);
     ctx.fill();
     ctx.stroke();
     ctx.strokeStyle = print ? style.ink : style.gold;
     ctx.lineWidth = 1.5;
-    poly(
-      [
-        [0, -8],
-        [0, 7],
-      ],
-      !vertical,
-    );
-    ctx.stroke();
-    poly(
-      [
-        [-3, -4],
-        [3, -4],
-      ],
-      !vertical,
-    );
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, cy);
+    ctx.lineTo(cx + 7, cy);
+    ctx.moveTo(cx - 4, cy - 3);
+    ctx.lineTo(cx - 4, cy + 3);
     ctx.stroke();
   },
   table(ctx, { print, bar }) {
@@ -230,16 +211,13 @@ const OBJECT_PAINTERS = {
     ctx.fillRect(...r);
     ctx.strokeRect(...r);
   },
-  ramp(ctx, { style, px, py, cx, cy, vertical, uphill }) {
-    // Same frame as stairs, with a ramp seen from the side (a right-angled wedge), always upright.
-    // When the ramp runs east-west (`vertical` treads) the wedge rises towards the high side;
-    // north-south ramps can't show their direction this way, so the cliff ticks do.
+  ramp(ctx, { style, px, py, cx, cy }) {
+    // Same frame as stairs, with a ramp seen from the side: a right-angled wedge rising to the east.
     ctx.strokeRect(px + 3, py + 3, CELL - 6, CELL - 6);
-    const highSide = vertical ? uphill : 1;
     ctx.beginPath();
-    ctx.moveTo(cx - 11 * highSide, cy + 7);
-    ctx.lineTo(cx + 11 * highSide, cy + 7);
-    ctx.lineTo(cx + 11 * highSide, cy - 8);
+    ctx.moveTo(cx - 11, cy + 7);
+    ctx.lineTo(cx + 11, cy + 7);
+    ctx.lineTo(cx + 11, cy - 8);
     ctx.closePath();
     ctx.fillStyle = style.ink;
     ctx.fill();
@@ -257,31 +235,41 @@ const OBJECT_PAINTERS = {
   },
 };
 
-/** Draws an object at grid position (x, y). */
-export function drawObject(ctx, style, item, x, y, vertical, uphill = 1) {
+/** Objects drawn upright whatever their turns (the secret door's "S" would be unreadable sideways). */
+const ALWAYS_UPRIGHT = new Set(["secret"]);
+
+/**
+ * Draws an object at grid position (x, y), turned `quarterTurns` clockwise around the square's centre
+ * and, with `mirror`, flipped left-right first (see objectPose in src/map/orientation.js).
+ */
+export function drawObject(ctx, style, item, x, y, { quarterTurns = 0, mirror = false } = {}) {
   const px = x * CELL;
   const py = y * CELL;
   const cx = px + CELL / 2;
   const cy = py + CELL / 2;
   const print = style === MAP_STYLES[PRINT_STYLE];
+
+  ctx.save();
+  if (!ALWAYS_UPRIGHT.has(item.t) && (quarterTurns || mirror)) {
+    ctx.translate(cx, cy);
+    ctx.rotate((quarterTurns * Math.PI) / 2);
+    if (mirror) ctx.scale(-1, 1);
+    ctx.translate(-cx, -cy);
+  }
   ctx.lineWidth = 2;
   ctx.strokeStyle = style.ink;
   ctx.fillStyle = style.floor;
 
-  const poly = (points, rotate) => {
+  const poly = (points) => {
     ctx.beginPath();
-    points.forEach(([a, b], i) => {
-      const px2 = cx + (rotate ? b : a);
-      const py2 = cy + (rotate ? a : b);
-      if (i) ctx.lineTo(px2, py2);
-      else ctx.moveTo(px2, py2);
+    points.forEach(([dx, dy], i) => {
+      if (i) ctx.lineTo(cx + dx, cy + dy);
+      else ctx.moveTo(cx + dx, cy + dy);
     });
     ctx.closePath();
   };
-  const bar = (length, thickness) =>
-    vertical
-      ? [cx - thickness / 2, py + (CELL - length) / 2, thickness, length]
-      : [px + (CELL - length) / 2, cy - thickness / 2, length, thickness];
+  const bar = (length, thickness) => [px + (CELL - length) / 2, cy - thickness / 2, length, thickness];
 
-  OBJECT_PAINTERS[item.t]?.(ctx, { style, px, py, cx, cy, vertical, print, poly, bar, uphill });
+  OBJECT_PAINTERS[item.t]?.(ctx, { style, px, py, cx, cy, print, poly, bar });
+  ctx.restore();
 }

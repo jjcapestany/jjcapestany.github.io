@@ -8,10 +8,10 @@ import { CELL, FONT } from "../constants.js";
 import { MAP_STYLES, DEFAULT_STYLE } from "../data/map-styles.js";
 import { ROOM_NUMBER, TEXT_LABEL } from "../data/objects.js";
 import { isOpen, terrainAt, parseCellKey, inBounds } from "../map/model.js";
-import { isVertical } from "../map/editing.js";
+import { objectPose } from "../map/orientation.js";
 import { drawTerrainCell } from "./terrain.js";
 import { drawObject } from "./objects.js";
-import { shadeElevation, drawCliffs, rampDirection } from "./elevation.js";
+import { shadeElevation, drawCliffs } from "./elevation.js";
 
 export const styleOf = (map) => MAP_STYLES[map.style] || MAP_STYLES[DEFAULT_STYLE];
 
@@ -131,8 +131,7 @@ function drawObjectsAndLabels(ctx, map, style) {
       labels.push([item, x, y]);
       continue;
     }
-    const uphill = item.t === "ramp" ? rampDirection(map, x, y, item) : 1;
-    drawObject(ctx, style, item, x, y, isVertical(map, x, y, item), uphill);
+    drawObject(ctx, style, item, x, y, objectPose(map, x, y, item));
   }
 
   // Labels go last so nothing covers them; the floor-coloured outline keeps them readable.

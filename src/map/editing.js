@@ -1,7 +1,8 @@
 /** Map editing operations. Each one mutates the map it is given; callers handle undo and redraw. */
 import { FLOOR } from "../data/terrain.js";
-import { TURNABLE_OBJECTS, CLIMBING_OBJECTS, ROOM_NUMBER } from "../data/objects.js";
+import { ROOM_NUMBER } from "../data/objects.js";
 import { cellKey, terrainAt, setTerrain, inBounds, isOpen, elevationAt, setElevation } from "./model.js";
+import { nextTurn } from "./orientation.js";
 import { lineCells } from "./grid.js";
 
 /** Offset that centres an odd brush (1 or 3) on the cursor and puts an even one down-right of it. */
@@ -83,19 +84,18 @@ export function floodFill(map, at, terrain) {
 }
 
 /**
- * Stamps an object. Stamping the same object again turns it (doors, stairs...) or removes it.
- * Stamping on rock opens the square to floor first.
+ * Stamps an object. Stamping the same object again turns it 90° clockwise (four times brings it
+ * back). Stamping on rock opens the square to floor first. Right-click removes objects.
  */
 export function stampObject(map, at, objectType) {
   const key = cellKey(at.x, at.y);
   const existing = map.obj[key];
   if (existing && existing.t === objectType) {
-    if (TURNABLE_OBJECTS.has(objectType)) existing.r = !existing.r;
-    else delete map.obj[key];
+    existing.r = nextTurn(existing);
     return;
   }
   if (!isOpen(map, at.x, at.y)) setTerrain(map, at.x, at.y, FLOOR);
-  map.obj[key] = { t: objectType, r: false };
+  map.obj[key] = { t: objectType, r: 0 };
 }
 
 /** Places the lowest unused room number, or removes the number already there. */
@@ -116,33 +116,3 @@ export const roomNumbers = (map) =>
     .filter((item) => item.t === ROOM_NUMBER)
     .map((item) => item.n)
     .sort((a, b) => a - b);
-
-/** Whether the open square next to (x, y) in direction (dx, dy) is at a different height. */
-const heightChanges = (map, x, y, dx, dy) =>
-  isOpen(map, x + dx, y + dy) && elevationAt(map, x + dx, y + dy) !== elevationAt(map, x, y);
-
-/**
- * Whether a turnable object at (x, y) is drawn vertically (bars across an east-west passage).
- * Stairs and ramps first face the one direction where the height changes, so they bridge the cliff
- * they sit against; everything else lines up across the corridor it is in. Turning flips either.
- */
-export function isVertical(map, x, y, item) {
-  let vertical = null;
-  if (CLIMBING_OBJECTS.has(item.t)) {
-    const stepEastWest = heightChanges(map, x, y, -1, 0) || heightChanges(map, x, y, 1, 0);
-    const stepNorthSouth = heightChanges(map, x, y, 0, -1) || heightChanges(map, x, y, 0, 1);
-    if (stepEastWest !== stepNorthSouth) vertical = stepEastWest;
-  }
-  if (vertical === null) {
-    const horizontalPassage = isOpen(map, x - 1, y) && isOpen(map, x + 1, y);
-    const verticalPassage = isOpen(map, x, y - 1) && isOpen(map, x, y + 1);
-    vertical = horizontalPassage && !verticalPassage;
-  }
-  return item.r ? !vertical : vertical;
-}
-
-/**
- * Direction you walk across stairs or a ramp: "horizontal" when its treads are drawn vertically,
- * otherwise "vertical".
- */
-export const walkAxis = (map, x, y, item) => (isVertical(map, x, y, item) ? "horizontal" : "vertical");

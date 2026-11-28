@@ -26,8 +26,11 @@ export const OBJECT_LABELS = {
   ramp: "Ramp",
 };
 
-/** Objects that line up with the corridor they sit in; clicking them again turns them 90°. */
-export const TURNABLE_OBJECTS = new Set(["door", "secret", "bars", "stairs", "coffin", "table", "ramp"]);
+/**
+ * Objects that line themselves up with their corridor (or, for stairs and ramps, the cliff they sit
+ * against) before any turns. Every object turns 90° clockwise when stamped again; see src/map/orientation.js.
+ */
+export const AUTO_ORIENTED_OBJECTS = new Set(["door", "secret", "bars", "stairs", "coffin", "table", "ramp"]);
 
 /** Objects that let you walk between elevation levels: no cliff edge is drawn across their walking direction. */
 export const CLIMBING_OBJECTS = new Set(["stairs", "ramp"]);

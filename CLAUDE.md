@@ -22,6 +22,13 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
   `src/map/model.js`) are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm` (`src/app/storage.js`).
 - Treat loaded JSON as untrusted: everything goes through `sanitizeMap`. Maps without `elev` load as flat ground.
 
+## Object rotation (`src/map/orientation.js`)
+- Every object stores `r` = quarter turns clockwise (0-3). Stamping the same object again adds one (full circle
+  after four); right-click removes. Old saves stored `r: true/false`, read as 1/0.
+- `AUTO_ORIENTED_OBJECTS` (doors, bars, stairs, coffin, table, ramp, secret) first line up with their corridor or,
+  for stairs/ramps, the cliff they touch; user turns add on top. Painters draw one base orientation (east-west);
+  `drawObject` rotates the canvas. The secret door's "S" always stays upright.
+
 ## Elevation
 - Per-square level `elev` (−2..+3, open squares only; rock is always 0) and `elevStep` feet per level (10 or 5).
 - Elevation tool (V): paint with the brush, or fill the connected area at the clicked square's height.
@@ -30,7 +37,7 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
   side (longer for bigger drops). No height numbers on the map (the user doesn't want them); the editor
   status bar shows a square's height.
 - Stairs and Ramp (`CLIMBING_OBJECTS`) remove the cliff line across their walking direction. They face the one axis
-  where the height changes next to them (else the corridor rule); clicking turns them. The ramp is a stairs-style square with an upright side-view wedge (rises toward the high side on east-west ramps).
+  where the height changes next to them (else the corridor rule). The ramp is a stairs-style square with an upright side-view wedge (rises toward the high side on east-west ramps).
 - The user exports to D&D Beyond's VTT, so elevation must read from the PNG alone.
 
 ## Code layout

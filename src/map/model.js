@@ -8,7 +8,7 @@
  *   cells    w*h terrain indexes, row by row (0 = rock)
  *   elev     w*h elevation levels, row by row (0 = ground; ELEVATION.min..max); only open squares use it
  *   elevStep feet per elevation level (5 or 10)
- *   obj      { "x,y": { t: objectKey, r: turned } | { t: "num", n } | { t: "text", text } }
+ *   obj      { "x,y": { t: objectKey, r: quarterTurns } | { t: "num", n } | { t: "text", text } }
  *   notes    { roomNumber: text }
  *   sample   true for the built-in example map
  *
@@ -19,6 +19,7 @@ import { MAP_SIZE, MAX_TITLE_LENGTH, MAX_LABEL_LENGTH, MAX_NOTE_LENGTH, ELEVATIO
 import { TERRAINS, ROCK, WATER } from "../data/terrain.js";
 import { MAP_STYLES, DEFAULT_STYLE } from "../data/map-styles.js";
 import { OBJECT_LABELS, ROOM_NUMBER, TEXT_LABEL } from "../data/objects.js";
+import { userTurns } from "./orientation.js";
 
 export const DEFAULT_TITLE = "Untitled dungeon";
 
@@ -134,7 +135,7 @@ export function sanitizeMap(data) {
         const text = String(item.text || "").slice(0, MAX_LABEL_LENGTH);
         if (text) map.obj[key] = { t: TEXT_LABEL, text };
       } else if (Object.hasOwn(OBJECT_LABELS, item.t)) {
-        map.obj[key] = { t: item.t, r: !!item.r };
+        map.obj[key] = { t: item.t, r: userTurns(item) };
       }
     }
   }

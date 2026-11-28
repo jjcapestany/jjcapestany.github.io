@@ -9,7 +9,7 @@
 import { CELL } from "../constants.js";
 import { CLIMBING_OBJECTS } from "../data/objects.js";
 import { cellKey, parseCellKey, inBounds, isOpen, elevationAt } from "../map/model.js";
-import { walkAxis } from "../map/editing.js";
+import { walkAxis } from "../map/orientation.js";
 
 const SHADE_PER_LEVEL = { raised: 0.1, sunken: 0.12 };
 const MAX_SHADE = 0.3;
@@ -111,15 +111,4 @@ export function drawCliffs(ctx, map, style) {
     }
   }
   ctx.stroke();
-}
-
-/**
- * Which way a ramp at (x, y) rises along its walking axis: +1 towards right/down, -1 towards left/up.
- * Defaults to +1 on flat ground.
- */
-export function rampDirection(map, x, y, item) {
-  const [dx, dy] = walkAxis(map, x, y, item) === "horizontal" ? [1, 0] : [0, 1];
-  const ahead = isOpen(map, x + dx, y + dy) ? elevationAt(map, x + dx, y + dy) : -Infinity;
-  const behind = isOpen(map, x - dx, y - dy) ? elevationAt(map, x - dx, y - dy) : -Infinity;
-  return behind > ahead ? -1 : 1;
 }
