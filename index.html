@@ -1,686 +1,230 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dungeon Map Maker</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Spline+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-/* VOICE: a DM's workbench, quiet chrome around a loud map
-   IDEA: the blue graph-paper dungeon map from old printed modules
-   PICTURE: the live map canvas itself, filling most of the screen
-   COLOUR and TYPE: module blue #2f6db5, deep #0f3566, white paper, yellow #ffd23f for the active tool; IM Fell English SC + Spline Sans
-   LAYOUT: tool rail left, map centre, settings column right; stacks below 760px */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1522);--ink:light-dark(#0f1d33,#e6edf7);--mut:light-dark(#55627a,#93a3bd);--line:light-dark(#d6dde8,#22314a);--blue:light-dark(#2f6db5,#6aa6ef);--deep:#0f3566;--sel:#ffd23f}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Spline Sans",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column}
-.top{background:var(--deep);color:#fff;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:8px 14px}
-h1{font:400 26px/1.05 "IM Fell English SC",serif;margin:0;white-space:nowrap}
-.brand{display:flex;align-items:center;gap:14px;flex:1 1 320px}
-#title{flex:1;max-width:320px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;font:16px "Spline Sans",system-ui,sans-serif;padding:8px 10px;border-radius:6px;min-height:40px}
-.acts{display:flex;flex-wrap:wrap;gap:6px}
-button,.btn{font:500 14px/1 "Spline Sans",system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-button:disabled{opacity:.45;cursor:default}
-.top button,.top .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.28);color:#fff}
-.top .pri,.pri{background:var(--sel)!important;color:#1a1400!important;border-color:var(--sel)!important}
-button:focus-visible,.btn:focus-within,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--sel);outline-offset:1px}
-main{flex:1;display:grid;grid-template-columns:68px minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr);min-height:0}
-.tools{display:flex;flex-direction:column;gap:4px;padding:8px;border-right:1px solid var(--line);overflow-y:auto;min-height:0}
-.tools button{width:50px;height:50px;padding:0;flex:none}
-.tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tools button.on{background:var(--sel);color:#1a1400;border-color:var(--sel)}
-.stage{position:relative;background:#24548c;overflow:hidden}
-#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
-.stage.grab #cv{cursor:grab}
-.status{position:absolute;left:10px;bottom:10px;background:rgba(10,25,50,.8);color:#fff;font-size:13px;padding:6px 10px;border-radius:6px;pointer-events:none;font-variant-numeric:tabular-nums;max-width:calc(100% - 180px)}
-.zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:4px}
-.zoom button{background:rgba(10,25,50,.8);color:#fff;border-color:transparent;min-width:44px;min-height:44px}
-.panel{border-left:1px solid var(--line);overflow-y:auto;padding:4px 16px 24px;min-height:0}
-.panel section{padding:14px 0;border-bottom:1px solid var(--line)}
-.panel section:last-child{border:0}
-h2{font:700 14px/1.2 "Spline Sans",system-ui,sans-serif;margin:0 0 10px}
-.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:6px}
-.sw button{flex-direction:column;height:auto;padding:6px 2px;gap:5px;font-size:13px;line-height:1.1;text-align:center}
-.sw canvas{width:36px;height:36px;border-radius:3px}
-.sw button.on{border-color:var(--blue);box-shadow:inset 0 0 0 2px var(--blue)}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
-.row.end{justify-content:flex-end}
-.seg{display:flex}.seg button{border-radius:0;min-width:44px;margin-left:-1px;padding:0 10px;white-space:nowrap}
-.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
-.seg button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
-.sty{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.sty canvas{width:72px;height:44px}
-.grp{margin:10px 0 6px;font-size:13px;color:var(--mut)}.grp:first-child{margin-top:0}
-.hint{color:var(--mut);font-size:13px;margin:10px 0 0}
-.wide2{width:100%;margin-top:8px}.swatch{width:32px;height:32px;border-radius:6px;border:1px solid var(--line)}
-#apick.on{background:var(--sel);color:#1a1400;border-color:var(--sel)}
-.rng{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:8px;margin-top:8px;font-size:14px}
-input[type=range]{width:100%;accent-color:var(--blue);min-height:32px}
-.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;min-height:32px}
-.chk input{width:18px;height:18px;accent-color:var(--blue)}
-input[type=number],select,textarea,.dlg input{font:16px "Spline Sans",system-ui,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:40px}
-input[type=number]{width:76px}
-label{font-size:14px}
-.btn.wide{width:100%;background:var(--blue);color:#fff;border-color:var(--blue);min-height:44px}
-.kr{display:grid;grid-template-columns:32px 1fr;gap:8px;margin-top:8px;align-items:start}
-.badge{width:32px;height:32px;border-radius:50%;background:var(--deep);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
-textarea{width:100%;resize:vertical}
-.ovl{position:fixed;inset:0;background:rgba(5,12,25,.55);display:grid;place-items:center;padding:16px;z-index:10}
-.ovl[hidden]{display:none}
-.dlg{background:var(--bg);color:var(--ink);border-radius:10px;padding:18px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4)}
-.dlg h3{margin:0 0 10px;font:400 24px/1.1 "IM Fell English SC",serif}
-.dlg input,.dlg textarea{width:100%}
-.dlg img{max-width:100%;display:block;border:1px solid var(--line);margin:8px 0}
-.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,20px);opacity:0;background:var(--deep);color:#fff;padding:10px 16px;border-radius:8px;transition:.2s;pointer-events:none;z-index:20;font-size:14px;max-width:90vw}
-.toast.on{opacity:1;transform:translate(-50%,0)}
-@media(prefers-reduced-motion:reduce){.toast{transition:none}}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media(max-width:760px){html,body{height:auto}body{display:block}main{display:flex;flex-direction:column}.tools{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.stage{height:62vh;min-height:320px}.panel{border-left:0}h1{font-size:22px}}
-</style>
-</head>
-<body>
-<header class="top">
-  <div class="brand"><h1>Dungeon Map Maker</h1><input id="title" aria-label="Map name" maxlength="80"></div>
-  <div class="acts">
-    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-    <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
-    <button id="new">New</button>
-    <label class="btn">Open<input type="file" id="open" accept=".json,application/json" hidden></label>
-    <button id="save">Save</button>
-    <button id="png" class="pri">Export PNG</button>
-  </div>
-</header>
-<main>
-  <nav class="tools" id="tools" aria-label="Tools"></nav>
-  <section class="stage" id="stage"><canvas id="cv" aria-label="Dungeon map"></canvas><div class="status" id="status"></div>
-    <div class="zoom"><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="zfit">Fit</button></div></section>
-  <aside class="panel">
-    <section>
-      <h2>Build from a screenshot</h2>
-      <label class="btn wide">Upload screenshot<input type="file" id="img" accept="image/*" hidden></label>
-      <button id="abuild" class="wide2" hidden>Rebuild map from screenshot</button>
-      <div id="autoc" hidden>
-        <p class="hint">Your map was built from the screenshot. Adjust until the floors match, then press Done.</p>
-        <label class="rng"><span>Squares <b id="anv"></b></span><input type="range" id="an" min="16" max="150" step="1"></label>
-        <div class="row"><span>Find floors by</span><div class="seg" id="amode"><button data-m="parch">WoW map</button><button data-m="bright">Brightness</button><button data-m="color">Colour</button></div></div>
-        <div id="aparch"><label class="rng"><span>Floors</span><input type="range" id="asens" min="0.4" max="1.6" step="0.05"></label>
-          <label class="rng"><span>Dark areas</span><input type="range" id="adark" min="0" max="1" step="0.02"></label>
-          <div class="row"><label>Dark areas are <select id="adtype"><option value="3">Lava</option><option value="0">Wall</option><option value="4">Pit</option><option value="2">Water</option><option value="23">Shallow water</option><option value="6">Deep water</option><option value="25">Mud</option><option value="26">Cooled lava</option><option value="29">Blood</option><option value="17">Fel</option><option value="16">Slime</option><option value="15">Swamp</option><option value="18">Void</option><option value="7">Ice</option></select></label></div>
-          <label class="chk"><input type="checkbox" id="amain"> Main area only (skips titles and art)</label>
-          <label class="chk"><input type="checkbox" id="atint"> Tinted floors become terrain</label>
-          <div id="atintc" class="row"><label>Blue <select id="atb"></select></label><label>Green <select id="atg"></select></label><label>Pink <select id="atp"></select></label></div></div>
-        <div id="abright"><label class="rng"><span>Cutoff</span><input type="range" id="ath" min="0" max="255" step="1"></label>
-          <label class="chk"><input type="checkbox" id="ainv"> Floors are darker than walls</label></div>
-        <div id="acolor" hidden><div class="row"><button id="apick">Pick floor colour</button><span id="aswatch" class="swatch"></span></div>
-          <label class="rng"><span>Match</span><input type="range" id="atol" min="10" max="220" step="1"></label></div>
-        <label class="chk" id="asmrow"><input type="checkbox" id="asm"> Smooth jagged edges</label>
-        <label class="rng"><span>Specks <b id="aminv"></b></span><input type="range" id="amin" min="0" max="40" step="1"></label>
-        <label class="chk" id="aliqrow"><input type="checkbox" id="aliq"> Find water and lava</label>
-        <label class="chk"><input type="checkbox" id="asty"> Pick a map style to match</label>
-        <p class="hint" id="astyh"></p>
-        <div class="row end"><button id="acancel">Cancel</button><button id="adone" class="pri">Done</button></div>
-        <p class="hint">Parchment-style WoW maps use "WoW map" automatically. Missing floors? Raise Floors. Other maps: try Brightness, or Colour and click a floor spot. Crop out game UI for best results.</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Dungeon Map Maker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Spline+Sans:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="src/main.js"></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="brand">
+        <h1>Dungeon Map Maker</h1>
+        <input id="map-title" aria-label="Map name" maxlength="80" />
       </div>
-      <div id="refc" hidden>
-        <label class="chk"><input type="checkbox" id="rshow"> Show screenshot</label>
-        <label class="rng">Opacity <input type="range" id="rop" min="0.05" max="1" step="0.05"></label>
-        <label class="rng">Scale <input type="range" id="rsc" min="-4" max="3" step="0.01"></label>
-        <div class="row"><button id="rfit">Fit width</button><button id="rmove">Move</button><button id="rdel">Remove</button></div>
+      <div class="actions">
+        <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+        <button id="new-map">New</button>
+        <label class="button"
+          >Open<input type="file" id="open-map" accept=".json,application/json" hidden
+        /></label>
+        <button id="save-map">Save</button>
+        <button id="export-png" class="primary">Export PNG</button>
       </div>
-      <p class="hint">Upload or drop a screenshot of the dungeon's in-game or guide map and it becomes a grid map. The screenshot stays faded on top so you can fix spots by hand with the tools.</p>
-    </section>
-    <section><h2>Terrain</h2><div id="terr"></div>
-      <div class="row"><span>Brush</span><div class="seg" id="brush"><button data-b="1">1</button><button data-b="2">2</button><button data-b="3">3</button></div></div>
-      <div class="row"><button id="tidy">Tidy edges</button></div>
-      <p class="hint">Tidy edges smooths one-square bumps and dents along walls and clears stray squares. Squares with objects are left alone.</p></section>
-    <section><h2>Objects</h2><div class="sw" id="objs"></div><p class="hint">Click a door or stairs again to turn it. Right-click removes any object.</p></section>
-    <section><h2>Room key</h2><div id="key"></div></section>
-    <section><h2>Map</h2>
-      <h2 style="margin-top:14px">Style</h2><div id="styles"></div>
-      <div class="row"><label>W <input type="number" id="mw" min="8" max="150"></label><label>H <input type="number" id="mh" min="8" max="150"></label><button id="resize">Resize</button></div>
-      <p class="hint">1 square = 5 ft. Space-drag or two fingers to pan, wheel or pinch to zoom. Keys: P R L F E O N T H I, 1–3 brush.</p>
-    </section>
-  </aside>
-</main>
-<div class="ovl" id="ovl" hidden><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
-<div class="toast" id="toast" role="status"></div>
-<script>
-{
-const C=32,PAD=16,FF='"Spline Sans",system-ui,sans-serif';
-/* terrain: n name, g group, d pattern, f fill [colour, print], m marks [colour, print], h D&D note (suggestion) */
-const TT=[
- {n:'Rock',g:'Basic',h:'Solid rock'},
- {n:'Floor',g:'Basic',h:'Open floor'},
- {n:'Water',g:'Water',d:'waves',h:'Water: swim or wade, difficult terrain'},
- {n:'Lava',g:'Fire',d:'lava',h:'Lava: fire damage on entry'},
- {n:'Pit',g:'Basic',d:'pit',h:'Pit or chasm: falling damage'},
- {n:'Rubble',g:'Basic',d:'rubble',h:'Rubble: difficult terrain'},
- {n:'Deep water',g:'Water',d:'waves',f:['#2f6fb0','#c4c4c4'],m:['#a9d6f7','#000'],h:'Deep water: swim (Athletics), can go under'},
- {n:'Ice',g:'Cold & sand',d:'cracks',f:['#d4f1fb','#fff'],m:['#6fb2cf','#000'],h:'Slippery ice: difficult terrain, DC 10 Dex (Acrobatics) or prone'},
- {n:'Snow',g:'Cold & sand',d:'dots',f:['#f3f7fa','#fff'],m:['#93adc2','#777'],h:'Deep snow: difficult terrain'},
- {n:'Sand',g:'Cold & sand',d:'dots',f:['#e6cf96','#f1f1f1'],m:['#b08f52','#555'],h:'Loose sand: difficult terrain'},
- {n:'Grass',g:'Wild',d:'tufts',f:['#8fbf5a','#eee'],m:['#4b7a29','#000'],h:'Open ground'},
- {n:'Mushrooms',g:'Wild',d:'shrooms',m:['#a24fc2','#000'],h:'Fungus: spores may poison'},
- {n:'Roots',g:'Wild',d:'roots',m:['#6b4a26','#000'],h:'Tangled roots: difficult terrain'},
- {n:'Web',g:'Wild',d:'web',m:['#7f858f','#555'],h:'Webs: difficult terrain, may restrain'},
- {n:'Crystal',g:'Wild',d:'shards',m:['#6f9cff','#000'],h:'Crystals: dim glow, sharp edges'},
- {n:'Swamp',g:'Water',d:'reeds',f:['#6f7a3e','#d2d2d2'],m:['#363d1b','#000'],h:'Bog: difficult terrain'},
- {n:'Slime',g:'Hazards',d:'bubbles',f:['#b5d63a','#e3e3e3'],m:['#5f7d0c','#000'],h:'Plague slime: poison damage on contact'},
- {n:'Fel',g:'Fire',d:'flames',f:['#38c95a','#d9d9d9'],m:['#0b5d25','#000'],h:'Fel fire: fire damage on entry'},
- {n:'Void',g:'Magic & dark',d:'swirl',f:['#3b2457','#9a9a9a'],m:['#b08ae6','#fff'],h:'Shadow: darkness, necrotic damage'},
- {n:'Bones',g:'Magic & dark',d:'bones',m:['#7d7668','#000'],h:'Bone piles: difficult terrain'},
- {n:'Wood',g:'Built',d:'planks',f:['#a9773f','#f0f0f0'],m:['#5a3814','#000'],h:'Wooden floor or bridge'},
- {n:'Tiles',g:'Built',d:'tiles',m:['rgba(0,0,0,.3)','rgba(0,0,0,.55)'],h:'Worked stone floor'},
- {n:'Carpet',g:'Built',d:'carpet',f:['#9e2a2b','#e6e6e6'],m:['#e0b341','#000'],h:'Carpet or rug'},
- {n:'Shallow water',g:'Water',d:'ripples',f:['#cdeaf6','#f3f8fb'],m:['#5aa1cf','#000'],h:'Shallow water: wade, difficult terrain'},
- {n:'Rapids',hide:1,g:'Water',d:'streaks',f:['#4d9fe0','#d6d6d6'],m:['#eaf6ff','#000'],h:'Rapids: strong current, Athletics or be swept along'},
- {n:'Mud',g:'Water',d:'blobs',f:['#7a5a3a','#d0d0d0'],m:['#5a4028','#000'],h:'Mud: difficult terrain'},
- {n:'Cooled lava',g:'Fire',d:'glowcracks',f:['#2a2422','#808080'],m:['#ff7a2b','#fff'],h:'Cooled lava: hot crust, may crack'},
- {n:'Ash',g:'Fire',d:'embers',f:['#8d8a86','#e8e8e8'],m:['#4a4845','#555'],h:'Ash: lightly obscured when stirred up'},
- {n:'Oil',g:'Hazards',d:'sheen',f:['#27242c','#a0a0a0'],m:['#7f95d8','#fff'],h:'Oil: slippery and flammable'},
- {n:'Blood',g:'Hazards',d:'blobs',f:['#7e161b','#c9c9c9'],m:['#b9333a','#000'],h:'Blood pool: slippery'},
- {n:'Quicksand',g:'Hazards',d:'rings',f:['#d2b06a','#ededed'],m:['#9a7a3c','#000'],h:'Quicksand: sink and become restrained'},
- {n:'Thorns',g:'Hazards',d:'thorns',m:['#5d4a1f','#000'],h:'Thorns: difficult terrain, piercing damage'},
- {n:'Dirt',g:'Basic',d:'dots',f:['#b69a74','#f2f2f2'],m:['#76603f','#666'],h:'Dirt: open ground'},
- {n:'Moss',g:'Wild',d:'clumps',f:['#5f8a4a','#e3e3e3'],m:['#86ba62','#999'],h:'Moss: soft ground, quiet footsteps'},
- {n:'Cobbles',g:'Built',d:'cobbles',m:['rgba(0,0,0,.45)','#000'],h:'Cobblestones: worked floor'},
- {n:'Grate',g:'Built',d:'grate',f:['#6d737a','#dcdcdc'],m:['#2c3035','#000'],h:'Metal grating: you can see below'},
- {n:'Arcane',g:'Magic & dark',d:'rune',f:['#2c3a78','#e6e6e6'],m:['#8fd3ff','#000'],h:'Arcane runes: magical effects'},
- {n:'Sacred',g:'Magic & dark',d:'rune',f:['#f3e3a4','#fff'],m:['#c4921a','#000'],h:'Holy ground: radiant effects'}];
-const TER=TT.map(t=>t.n),TGROUPS=['Basic','Water','Fire','Hazards','Cold & sand','Wild','Built','Magic & dark'];
-const OBJ={door:'Door',secret:'Secret',bars:'Bars',stairs:'Stairs',pillar:'Pillar',statue:'Statue',chest:'Chest',trap:'Trap',altar:'Altar',boss:'Boss',mob:'Monster',
- portal:'Portal',brazier:'Brazier',crate:'Crate',barrel:'Barrel',tree:'Tree',boulder:'Boulder',coffin:'Coffin',table:'Table',lever:'Lever'};
-const TURN=new Set(['door','secret','bars','stairs','coffin','table']);
-/* auto style: dungeon name keywords (letters only) per style, then terrain that dominates the built map */
-const DUNG={molten:'ragefire moltencore blackrockdepths blackrockcaverns blackrockspire blackwinglair blackrockfoundry firelands neltharus',
- plague:'naxxramas stratholme scholomance plaguefall necroticwake draktharon',hellfire:'hellfire bloodfurnace shatteredhalls magtheridon blacktemple',
- titan:'ulduar uldaman hallsofstone hallsoflightning hallsofvalor uldir',jungle:'zulgurub zulaman ataldazar kingsrest sunkentemple atalhakkar gundrak razorfen',
- moon:'maraudon darkheartthicket wailingcaverns everbloom tirnascithe diremaul',forge:'grimbatol stonecore gnomeregan mechagon',scarlet:'scarletmonastery scarlethalls',
- tide:'throneofthetides blackfathom shrineofthestorm slavepens steamvault serpentshrine eyeofazshara siegeofboralus',desert:'zulfarrak hallsoforigination tolvir ahnqiraj',
- frost:'utgarde nexus oculus',icecrown:'icecrown pitofsaron forgeofsouls hallsofreflection',void:'shadowlabyrinth nyalotha manatombs auchenaicrypts sethekk ahnkahet azjolnerub',
- stone:'deadmines shadowfangkeep stockade'};
-const TSTY={3:'molten',26:'molten',27:'molten',16:'plague',17:'hellfire',7:'frost',8:'frost',18:'void',2:'tide',6:'tide',23:'tide',9:'desert',15:'jungle',10:'jungle',33:'jungle',12:'jungle'};
-const TWHY={molten:'lava',plague:'slime',hellfire:'fel fire',frost:'ice and snow',void:'void',tide:'water',desert:'sand',jungle:'swamp and grass'};
-const STY={
- blue:{rock:'#2f6db5',out:'#24548c',rgrid:'rgba(255,255,255,.16)',hatch:null,floor:'#fbfdff',grid:'#a9c6ea',wall:'#0f3566',ink:'#0f3566',water:'#9fd0f5',wave:'#2f6db5',lava:'#ff8a3d',lava2:'#ffd166',pit:'#0f3566',danger:'#c8102e',gold:'#e0a91f'},
- stone:{rock:'#2a2c30',out:'#1b1d20',rgrid:null,hatch:'rgba(255,255,255,.16)',floor:'#d8d4cb',grid:'rgba(0,0,0,.18)',wall:'#0c0d0f',ink:'#1b1c1f',water:'#5d8fb3',wave:'#d8e9f5',lava:'#d9481c',lava2:'#ffb347',pit:'#0c0d0f',danger:'#a3161f',gold:'#c4911c'},
- ink:{rock:'#ffffff',out:'#e9e9e9',rgrid:null,hatch:'rgba(0,0,0,.55)',floor:'#ffffff',grid:'#c4c4c4',wall:'#000',ink:'#000',water:'#dcebf6',wave:'#000',lava:'#f4d3c4',lava2:'#555',pit:'#000',danger:'#000',gold:'#fff'},
- parchment:{rock:'#8a6a42',out:'#6e5232',rgrid:null,hatch:'rgba(50,30,10,.35)',floor:'#ecdcb0',grid:'rgba(90,60,20,.22)',wall:'#3b2612',ink:'#3b2612',water:'#9cc3c9',wave:'#3e6f78',lava:'#d9622b',lava2:'#f4b04a',pit:'#3b2612',danger:'#8e1b1b',gold:'#c8961e'},
- torch:{dark:1,rock:'#0e0e11',out:'#070709',rgrid:null,hatch:'rgba(255,255,255,.07)',floor:'#4a443d',grid:'rgba(255,255,255,.09)',wall:'#d9b56c',ink:'#f2e6c9',water:'#2f5f86',wave:'#9cc9ea',lava:'#e0531f',lava2:'#ffc061',pit:'#000',danger:'#ff5a4f',gold:'#e8b93a'},
- blueprint:{dark:1,rock:'#1b4f8c',out:'#143d6d',rgrid:'rgba(255,255,255,.12)',hatch:null,floor:'#2a66ad',grid:'rgba(255,255,255,.28)',wall:'#ffffff',ink:'#ffffff',water:'#4f8fd6',wave:'#e8f3ff',lava:'#e86a3a',lava2:'#ffd08a',pit:'#0f2f55',danger:'#ffd23f',gold:'#ffd23f'},
- frost:{rock:'#24394d',out:'#1a2b3b',rgrid:null,hatch:'rgba(200,230,255,.2)',floor:'#e9f3f8',grid:'#b9d3e2',wall:'#0f2436',ink:'#0f2436',water:'#8fc6e6',wave:'#2a6f9e',lava:'#ff8a5c',lava2:'#ffd6a0',pit:'#0f2436',danger:'#c0392b',gold:'#d8a72a'},
- void:{dark:1,rock:'#0b0714',out:'#06040c',rgrid:'rgba(178,107,255,.08)',hatch:null,floor:'#1f1733',grid:'rgba(178,107,255,.22)',wall:'#b26bff',ink:'#eadcff',water:'#2b4f9e',wave:'#9fc4ff',lava:'#e0442a',lava2:'#ffb36b',pit:'#000',danger:'#ff4f9a',gold:'#ffcf5a',glow:'#b26bff'},
- molten:{dark:1,rock:'#160c08',out:'#0c0604',rgrid:null,hatch:'rgba(255,110,40,.12)',floor:'#3d2b23',grid:'rgba(255,140,60,.16)',wall:'#ff6a1f',ink:'#ffe2c2',water:'#2f5f86',wave:'#9cc9ea',lava:'#ff5a14',lava2:'#ffd166',pit:'#000',danger:'#ff4040',gold:'#ffc23a',glow:'#ff5a14'},
- plague:{dark:1,rock:'#111614',out:'#090c0b',rgrid:null,hatch:'rgba(155,214,58,.1)',floor:'#454d43',grid:'rgba(155,214,58,.16)',wall:'#9bd63a',ink:'#ecf7d6',water:'#3c6b6b',wave:'#bfe3d9',lava:'#d9532a',lava2:'#ffc061',pit:'#000',danger:'#d4ff4f',gold:'#e8c43a',glow:'#86c22a'},
- hellfire:{rock:'#5a2414',out:'#431a0e',rgrid:null,hatch:'rgba(0,0,0,.3)',floor:'#c98d5e',grid:'rgba(70,25,10,.25)',wall:'#24100a',ink:'#24100a',water:'#7fb0b8',wave:'#24485a',lava:'#ff5a14',lava2:'#ffd166',pit:'#24100a',danger:'#6a0f0f',gold:'#f0c040'},
- titan:{rock:'#1d2533',out:'#151b26',rgrid:'rgba(217,178,74,.08)',hatch:null,floor:'#cdd3dc',grid:'rgba(40,60,90,.25)',wall:'#c99a2e',ink:'#1d2533',water:'#7fb6e0',wave:'#1d4f80',lava:'#e86a3a',lava2:'#ffd08a',pit:'#1d2533',danger:'#b3261e',gold:'#d9a92a'},
- jungle:{rock:'#1f3d24',out:'#152b19',rgrid:null,hatch:'rgba(0,0,0,.28)',floor:'#d9c48e',grid:'rgba(90,60,20,.22)',wall:'#4a2c12',ink:'#3b2410',water:'#5fa8a0',wave:'#1f5a55',lava:'#e0531f',lava2:'#ffc061',pit:'#2a1a0c',danger:'#a3161f',gold:'#d8a72a'},
- moon:{rock:'#221a40',out:'#181230',rgrid:'rgba(200,190,255,.07)',hatch:null,floor:'#d6dcec',grid:'rgba(60,50,120,.22)',wall:'#3f2f73',ink:'#2a1f55',water:'#8fb7e6',wave:'#2a4f8e',lava:'#e86a3a',lava2:'#ffd08a',pit:'#221a40',danger:'#b3265e',gold:'#c9a63a'},
- forge:{rock:'#2b211b',out:'#1f1712',rgrid:null,hatch:'rgba(255,200,120,.1)',floor:'#b3a48e',grid:'rgba(40,25,10,.22)',wall:'#c08a2c',ink:'#2a1c10',water:'#6f9fb8',wave:'#1f4560',lava:'#ff6a1f',lava2:'#ffd166',pit:'#1a120c',danger:'#9e1b1b',gold:'#e0b351'},
- scarlet:{rock:'#3a0d10',out:'#2a090b',rgrid:null,hatch:'rgba(255,255,255,.08)',floor:'#ece4d3',grid:'rgba(120,30,30,.18)',wall:'#a31d24',ink:'#5a0e12',water:'#8fb7d6',wave:'#2a4f7e',lava:'#e86a3a',lava2:'#ffd08a',pit:'#3a0d10',danger:'#a31d24',gold:'#d4a52a'},
- tide:{rock:'#06303b',out:'#04232b',rgrid:'rgba(160,230,220,.07)',hatch:null,floor:'#bfe3dc',grid:'rgba(6,60,70,.2)',wall:'#04414e',ink:'#04414e',water:'#3fa7c4',wave:'#e6fbff',lava:'#e86a3a',lava2:'#ffd08a',pit:'#021a20',danger:'#c0392b',gold:'#e0b351'},
- desert:{rock:'#b9824a',out:'#9c6c3c',rgrid:null,hatch:'rgba(80,40,10,.3)',floor:'#f2deb0',grid:'rgba(120,80,30,.22)',wall:'#5e3613',ink:'#5e3613',water:'#6fb7c9',wave:'#1f5a6b',lava:'#e0531f',lava2:'#ffc061',pit:'#4a2a0e',danger:'#9e1b1b',gold:'#c8961e'},
- icecrown:{dark:1,rock:'#08131f',out:'#050c14',rgrid:null,hatch:'rgba(190,232,255,.1)',floor:'#2d4458',grid:'rgba(190,232,255,.14)',wall:'#bfe8ff',ink:'#e6f6ff',water:'#2f6f9e',wave:'#bfe8ff',lava:'#e0531f',lava2:'#ffc061',pit:'#000',danger:'#7fd4ff',gold:'#e8d27a',glow:'#7fd4ff'}};
-const STYN={blue:'Old-school blue',stone:'Stone',ink:'Printer ink',parchment:'Parchment',torch:'Torchlight',blueprint:'Blueprint',frost:'Frostbound',void:'Void',
- molten:'Molten',plague:'Plaguelands',hellfire:'Hellfire',titan:'Titan vault',jungle:'Troll jungle',moon:'Moonlit grove',forge:'Dwarven forge',scarlet:'Scarlet',tide:'Sunken tide',desert:'Desert tomb',icecrown:'Icecrown'};
-const STYT={frost:"Utgarde Keep, Halls of Reflection",void:"Shadow Labyrinth, Ny'alotha",molten:'Molten Core, Blackrock Depths',plague:'Naxxramas, Stratholme, Scholomance',hellfire:'Hellfire Ramparts, Blood Furnace',
- titan:'Ulduar, Uldaman, Halls of Stone',jungle:"Zul'Gurub, Zul'Aman",moon:'Maraudon, Darkheart Thicket',forge:'Blackrock Depths, Grim Batol',scarlet:'Scarlet Monastery, Scarlet Halls',
- tide:"Throne of the Tides, Vashj'ir",desert:"Zul'Farrak, Halls of Origination",icecrown:'Icecrown Citadel, Pit of Saron'};
-const STG=[['Classic',['blue','stone','ink','parchment','torch','blueprint']],['Azeroth',['molten','plague','hellfire','titan','jungle','moon','forge','scarlet','tide','desert','frost','icecrown','void']]];
-const I=p=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>';
-const TOOLS=[
- ['paint','Paint','P',I('<path d="M18 3l3 3-9 9-3-3z"/><path d="M9 12c-3 0-4 2-4 4s-1 3-2 3c2 2 7 2 8-2"/>')],
- ['rect','Room','R',I('<rect x="4" y="5" width="16" height="14"/>')],
- ['line','Corridor','L',I('<path d="M4 6h10v12h6"/>')],
- ['fill','Fill','F',I('<path d="M5 11l7-7 7 7-7 7z"/><path d="M20 15c1 2 1 4 0 4s-1-2 0-4"/>')],
- ['erase','Erase','E',I('<path d="M8 20h12"/><path d="M4 14l8-8 6 6-6 6H8z"/>')],
- ['stamp','Object','O',I('<rect x="4" y="9" width="16" height="6"/><path d="M2 4v16M22 4v16"/>')],
- ['num','Room number','N',I('<circle cx="12" cy="12" r="9"/><path d="M10.5 8.5l2-1.5v10"/>')],
- ['text','Label','T',I('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>')],
- ['pan','Pan','H',I('<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>')],
- ['image','Move screenshot','I',I('<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/>')]];
-const $=id=>document.getElementById(id);
-const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage'),ovl=$('ovl'),dlg=$('dlg');
-let S,hist=[],fut=[],tool='paint',terr=1,stamp='door',brush=1,hover=null,drag=null,space=false,dl=null,fitted=false,lastStyle='';
-const view={x:0,y:0,z:1},ref={img:null,x:0,y:0,s:1,op:.5,show:true},ptr=new Map();
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const blank=(w,h)=>({title:'Untitled dungeon',w,h,style:'blue',cells:new Array(w*h).fill(0),obj:{},notes:{}});
-const inb=(x,y)=>x>=0&&y>=0&&x<S.w&&y<S.h;
-const at=(x,y)=>inb(x,y)?S.cells[y*S.w+x]:0;
-function setc(x,y,t){if(!inb(x,y))return;S.cells[y*S.w+x]=t;if(!t)delete S.obj[x+','+y]}
-const hsh=(x,y)=>((x*73856093)^(y*19349663))>>>0;
-const el=(tag,props={},kids=[])=>{const n=document.createElement(tag);Object.assign(n,props);for(const k of kids)n.append(k);return n};
-function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
+    </header>
 
-/* ---------- drawing ---------- */
-function drawCell(g,st,x,y,t){
- const px=x*C,py=y*C,hv=hsh(x+7,y+3),T=TT[t]||TT[1],mo=st===STY.ink?1:0,R=i=>(hv>>>(i*3))%20;
- g.fillStyle=T.f?T.f[mo]:t===2?st.water:t===3?st.lava:st.floor;g.fillRect(px,py,C,C);
- let mk=T.m?T.m[mo]:st.ink;if(st.dark&&!T.f&&/^rgba\(0,0,0/.test(mk))mk='rgba(255,255,255,.3)';g.strokeStyle=mk;g.fillStyle=mk;g.lineWidth=1.4;g.lineCap='round';
- if(t>5){switch(T.d){
-  case'waves':g.beginPath();for(let i=0;i<3;i++){const yy=py+7+i*9+(hv%3),xx=px+4+((hv>>>(i*4))%8);g.moveTo(xx,yy);g.quadraticCurveTo(xx+4,yy-4,xx+8,yy);g.quadraticCurveTo(xx+12,yy+4,xx+16,yy)}g.stroke();break;
-  case'cracks':g.lineWidth=1.2;g.beginPath();{const a=px+6+R(0)%10,b=px+14+R(1)%12;g.moveTo(a,py+3);g.lineTo(a+5,py+14);g.lineTo(a+1,py+22);g.moveTo(a+5,py+14);g.lineTo(b,py+19);g.lineTo(b+3,py+29)}g.stroke();
-   g.strokeStyle=mo?'#000':'#fff';g.lineWidth=2;g.beginPath();g.moveTo(px+4,py+C-6);g.lineTo(px+10,py+C-12);g.stroke();break;
-  case'dots':for(let i=0;i<7;i++)dot(g,px+4+((hv>>>(i*3))%24),py+4+((hv>>>(i*4+2))%24),1.1);break;
-  case'tufts':g.beginPath();for(let i=0;i<3;i++){const cx=px+6+((hv>>>(i*5))%20),cy=py+9+((hv>>>(i*6+1))%17);g.moveTo(cx-3,cy-5);g.lineTo(cx,cy);g.lineTo(cx+3,cy-5);g.moveTo(cx,cy);g.lineTo(cx,cy-6)}g.stroke();break;
-  case'shrooms':for(let i=0;i<2;i++){const cx=px+8+((hv>>>(i*5))%16),cy=py+12+((hv>>>(i*7))%12),r=4+i;g.beginPath();g.arc(cx,cy,r,Math.PI,0);g.closePath();g.fill();g.fillRect(cx-1,cy,2,r)}break;
-  case'roots':g.lineWidth=2;g.beginPath();g.moveTo(px,py+6+R(0)%8);g.bezierCurveTo(px+10,py+2+R(1)%20,px+20,py+12+R(2)%14,px+C,py+10+R(3)%14);g.moveTo(px+6+R(4)%10,py+C);g.quadraticCurveTo(px+14,py+18,px+10+R(5)%14,py+12);g.stroke();break;
-  case'web':{const cx=px+10+R(0)%12,cy=py+10+R(1)%12;g.lineWidth=.9;g.beginPath();const pts=[[px,py],[px+C/2,py],[px+C,py],[px+C,py+C/2],[px+C,py+C],[px+C/2,py+C],[px,py+C],[px,py+C/2]];
-   for(const [a,b] of pts){g.moveTo(cx,cy);g.lineTo(a,b)}for(const k of[.35,.7]){pts.forEach(([a,b],i)=>{const X=cx+(a-cx)*k,Y=cy+(b-cy)*k;i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath()}g.stroke();break}
-  case'shards':for(let i=0;i<2;i++){const cx=px+9+((hv>>>(i*5))%14),cy=py+20+((hv>>>(i*6))%8),hh=10+((hv>>>(i*3))%6);g.beginPath();g.moveTo(cx-4,cy);g.lineTo(cx,cy-hh);g.lineTo(cx+4,cy);g.closePath();g.fill();
-   g.strokeStyle=mo?'#000':'rgba(255,255,255,.8)';g.lineWidth=1;g.beginPath();g.moveTo(cx,cy-hh);g.lineTo(cx,cy);g.stroke()}break;
-  case'reeds':g.beginPath();for(let i=0;i<3;i++){const cx=px+6+((hv>>>(i*5))%20),cy=py+12+((hv>>>(i*6))%14);g.moveTo(cx,cy);g.lineTo(cx-1,cy-8);g.moveTo(cx+3,cy);g.lineTo(cx+4,cy-6)}g.stroke();
-   g.lineWidth=1;g.beginPath();g.arc(px+8+R(6)%16,py+24+R(7)%4,2,0,7);g.stroke();break;
-  case'bubbles':g.lineWidth=1.3;for(let i=0;i<3;i++){g.beginPath();g.arc(px+6+((hv>>>(i*5))%20),py+6+((hv>>>(i*6+2))%20),1.8+((hv>>>i)%3),0,7);g.stroke()}break;
-  case'flames':for(let i=0;i<2;i++){const cx=px+9+((hv>>>(i*5))%14),cy=py+14+((hv>>>(i*6))%12);g.beginPath();g.moveTo(cx,cy-8);g.quadraticCurveTo(cx+6,cy,cx,cy+4);g.quadraticCurveTo(cx-6,cy,cx,cy-8);g.fill()}break;
-  case'swirl':g.lineWidth=1.5;for(let i=0;i<2;i++){const cx=px+9+((hv>>>(i*5))%14),cy=py+9+((hv>>>(i*6))%14);g.beginPath();g.arc(cx,cy,5,0,4.2);g.stroke();g.beginPath();g.arc(cx,cy,2,3,6.5);g.stroke()}break;
-  case'bones':for(let i=0;i<2;i++){const cx=px+9+((hv>>>(i*5))%14),cy=py+9+((hv>>>(i*6))%14),a=((hv>>>(i*2))%4)*.8,dx=Math.cos(a)*6,dy=Math.sin(a)*6;
-   g.strokeStyle=mk;g.lineWidth=3.6;g.beginPath();g.moveTo(cx-dx,cy-dy);g.lineTo(cx+dx,cy+dy);g.stroke();g.strokeStyle=mo?'#fff':'#f3efe6';g.lineWidth=1.6;g.stroke();
-   g.fillStyle=mo?'#fff':'#f3efe6';for(const s of[-1,1]){dot(g,cx+s*dx,cy+s*dy,2.4)}g.strokeStyle=mk;g.lineWidth=.8;for(const s of[-1,1]){g.beginPath();g.arc(cx+s*dx,cy+s*dy,2.4,0,7);g.stroke()}}break;
-  case'planks':g.lineWidth=1.2;g.beginPath();for(let i=1;i<4;i++){g.moveTo(px,py+i*8);g.lineTo(px+C,py+i*8)}for(let i=0;i<4;i++){const xx=px+((i%2?20:8)+(hv>>>(i*3))%4);g.moveTo(xx,py+i*8);g.lineTo(xx,py+i*8+8)}g.stroke();break;
-  case'tiles':g.fillStyle=mo?'rgba(0,0,0,.08)':'rgba(0,0,0,.06)';g.fillRect(px,py,C/2,C/2);g.fillRect(px+C/2,py+C/2,C/2,C/2);g.lineWidth=1;g.beginPath();g.moveTo(px+C/2,py);g.lineTo(px+C/2,py+C);g.moveTo(px,py+C/2);g.lineTo(px+C,py+C/2);g.stroke();break;
-  case'carpet':g.lineWidth=1.5;g.strokeRect(px+3.5,py+3.5,C-7,C-7);break;
-  case'ripples':g.lineWidth=1.1;for(let i=0;i<2;i++){const cx=px+8+((hv>>>(i*5))%16),cy=py+9+((hv>>>(i*6))%14);g.beginPath();g.ellipse(cx,cy,6,2.5,0,0,7);g.stroke()}
-   g.globalAlpha=.5;for(let i=0;i<3;i++)dot(g,px+4+((hv>>>(i*4+1))%24),py+4+((hv>>>(i*3+2))%24),1.4);g.globalAlpha=1;break;
-  case'streaks':g.lineWidth=1.6;g.beginPath();for(let i=0;i<3;i++){const yy=py+6+i*9+(hv>>>(i*3))%4,xx=px+2+((hv>>>(i*5))%8);g.moveTo(xx,yy);g.lineTo(xx+14,yy);g.moveTo(xx+10,yy-3);g.lineTo(xx+14,yy);g.lineTo(xx+10,yy+3)}g.stroke();break;
-  case'blobs':for(let i=0;i<3;i++){g.beginPath();g.ellipse(px+6+((hv>>>(i*5))%20),py+6+((hv>>>(i*6+1))%20),2.5+((hv>>>i)%3),1.6+((hv>>>(i+2))%2),((hv>>>i)%3)*.6,0,7);g.fill()}break;
-  case'glowcracks':g.lineWidth=1.8;g.beginPath();{const a=px+4+R(0)%8,b=py+4+R(1)%8;g.moveTo(a,b);g.lineTo(a+9,b+7);g.lineTo(a+8,b+16);g.lineTo(px+C-3,py+C-4-R(2)%8);g.moveTo(a+9,b+7);g.lineTo(px+C-4,b+2)}g.stroke();break;
-  case'embers':for(let i=0;i<6;i++)dot(g,px+4+((hv>>>(i*3))%24),py+4+((hv>>>(i*4+2))%24),1.2);g.fillStyle=mo?'#000':'#ff8a3d';dot(g,px+8+R(5)%16,py+8+R(6)%16,1.6);break;
-  case'sheen':g.lineWidth=1.3;for(let i=0;i<2;i++){const cx=px+10+((hv>>>(i*5))%12),cy=py+10+((hv>>>(i*6))%12);g.strokeStyle=i&&!mo?'#c58ad9':mk;g.beginPath();g.arc(cx,cy,6,3.6,5.8);g.stroke()}break;
-  case'rings':g.lineWidth=1.2;{const cx=px+C/2+(R(0)%6)-3,cy=py+C/2+(R(1)%6)-3;for(const r of[3,7,11]){g.beginPath();g.arc(cx,cy,r,0.4,5.6);g.stroke()}}break;
-  case'thorns':g.lineWidth=1.3;g.beginPath();for(let i=0;i<2;i++){const yy=py+9+i*13+(hv>>>(i*4))%4;let xx=px+2;g.moveTo(xx,yy);while(xx<px+C-4){g.lineTo(xx+4,yy-3);g.lineTo(xx+8,yy+1);xx+=8}
-   for(let k=0;k<3;k++){const tx=px+6+k*9+(hv>>>k)%3;g.moveTo(tx,yy-2);g.lineTo(tx+1,yy-6);g.moveTo(tx+2,yy);g.lineTo(tx+4,yy+4)}}g.stroke();break;
-  case'clumps':for(let i=0;i<4;i++){const cx=px+6+((hv>>>(i*5))%20),cy=py+6+((hv>>>(i*6+1))%20);dot(g,cx,cy,2.6);dot(g,cx+2.5,cy+1,2)}break;
-  case'cobbles':g.lineWidth=1;[[2,2,13,9],[17,2,13,10],[2,13,9,9],[13,14,17,8],[2,24,14,6],[18,24,12,6]].forEach(([a,b,c,d],i)=>{g.beginPath();g.roundRect(px+a+.5,py+b+.5,c-1,d-1,3);g.stroke()});break;
-  case'grate':g.lineWidth=1.6;g.beginPath();for(let i=6;i<C;i+=6.5){g.moveTo(px+i,py+2);g.lineTo(px+i,py+C-2);g.moveTo(px+2,py+i);g.lineTo(px+C-2,py+i)}g.stroke();break;
-  case'rune':{const cx=px+C/2,cy=py+C/2;g.lineWidth=1.2;g.beginPath();g.arc(cx,cy,10,0,7);g.stroke();g.beginPath();for(let i=0;i<3;i++){const a=-Math.PI/2+i*2.094+(hv%2)*Math.PI/3;g.lineTo(cx+Math.cos(a)*10,cy+Math.sin(a)*10)}g.closePath();g.stroke();dot(g,cx,cy,1.6)}break}
-  g.lineCap='butt';return}
- g.lineCap='butt';
- if(t===2){g.strokeStyle=st.wave;g.lineWidth=1.3;g.beginPath();for(let i=0;i<2;i++){const yy=py+10+i*12+(hv%3),xx=px+5+((hv>>>3)%6);g.moveTo(xx,yy);g.quadraticCurveTo(xx+4,yy-4,xx+8,yy);g.quadraticCurveTo(xx+12,yy+4,xx+16,yy)}g.stroke()}
- if(t===3){g.fillStyle=st.lava2;for(let i=0;i<3;i++){g.beginPath();g.arc(px+6+((hv>>>(i*5))%20),py+6+((hv>>>(i*7))%20),2+((hv>>>(i*4))%3),0,7);g.fill()}}
- if(t===4){g.fillStyle=st.pit;g.fillRect(px+3,py+3,C-6,C-6)}
- if(t===5){g.fillStyle=st.ink;for(let i=0;i<5;i++){g.beginPath();g.arc(px+5+((hv>>>(i*3))%22),py+5+((hv>>>(i*4+1))%22),1.4+((hv>>>i)&1),0,7);g.fill()}}
-}
-function star(g,cx,cy,r,n){g.beginPath();for(let i=0;i<n*2;i++){const a=-Math.PI/2+i*Math.PI/n,rr=i%2?r*.45:r;g.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}g.closePath()}
-function dot(g,x,y,r){g.beginPath();g.arc(x,y,r,0,7);g.fill()}
-function drawObj(g,st,o,x,y,v){
- const px=x*C,py=y*C,mx=px+C/2,my=py+C/2,mo=st===STY.ink;g.lineWidth=2;g.strokeStyle=st.ink;g.fillStyle=st.floor;
- const poly=(P,rot)=>{g.beginPath();P.forEach(([a,b],i)=>{const X=mx+(rot?b:a),Y=my+(rot?a:b);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath()};
- const bar=(l,th)=>v?[mx-th/2,py+(C-l)/2,th,l]:[px+(C-l)/2,my-th/2,l,th];
- switch(o.t){
- case'door':{const r=bar(26,10);g.fillRect(...r);g.strokeRect(...r);break}
- case'secret':g.fillStyle=st.ink;g.font='700 20px '+FF;g.textAlign='center';g.textBaseline='middle';g.fillText('S',mx,my+1);break;
- case'bars':g.fillStyle=st.ink;for(let i=0;i<5;i++){const t=-12+i*6;v?dot(g,mx,my+t,2.2):dot(g,mx+t,my,2.2)}break;
- case'stairs':g.strokeRect(px+3,py+3,C-6,C-6);g.beginPath();for(let i=1;i<6;i++){const t=3+i*(C-6)/6;if(v){g.moveTo(px+t,py+3);g.lineTo(px+t,py+C-3)}else{g.moveTo(px+3,py+t);g.lineTo(px+C-3,py+t)}}g.stroke();break;
- case'pillar':g.fillStyle=st.ink;dot(g,mx,my,9);break;
- case'statue':star(g,mx,my,12,5);g.fillStyle=st.ink;g.fill();break;
- case'chest':g.fillStyle=st.gold;g.fillRect(mx-9,my-6,18,12);g.strokeRect(mx-9,my-6,18,12);g.beginPath();g.moveTo(mx-9,my-1);g.lineTo(mx+9,my-1);g.stroke();break;
- case'trap':g.strokeStyle=st.danger;g.setLineDash([3,2]);g.strokeRect(px+5,py+5,C-10,C-10);g.setLineDash([]);g.beginPath();g.moveTo(px+10,py+10);g.lineTo(px+C-10,py+C-10);g.moveTo(px+C-10,py+10);g.lineTo(px+10,py+C-10);g.stroke();break;
- case'altar':g.fillStyle=st.ink;g.fillRect(mx-11,my-6,22,12);g.fillStyle=st.floor;g.fillRect(mx-1.5,my-4,3,8);g.fillRect(mx-4,my-1.5,8,3);break;
- case'boss':g.fillStyle=st.danger;dot(g,mx,my-2,10);g.fillRect(mx-6,my+4,12,7);g.fillStyle=st.floor;dot(g,mx-4,my-2,2.8);dot(g,mx+4,my-2,2.8);g.fillRect(mx-1,my+6,2,5);break;
- case'mob':g.strokeStyle=st.danger;g.lineWidth=2.5;g.beginPath();g.arc(mx,my,8,0,7);g.stroke();g.fillStyle=st.danger;dot(g,mx,my,3);break;
- case'portal':{const pc=mo?st.ink:'#8a4fe0';g.fillStyle=mo?'rgba(0,0,0,.1)':'rgba(138,79,224,.3)';dot(g,mx,my,12);g.strokeStyle=pc;g.lineWidth=2.5;g.beginPath();g.arc(mx,my,12,0,7);g.stroke();
-  g.lineWidth=1.6;g.beginPath();g.arc(mx,my,7.5,0,4.4);g.stroke();g.beginPath();g.arc(mx,my,3.5,3,7.6);g.stroke();break}
- case'brazier':g.fillStyle=st.ink;dot(g,mx,my,10.5);g.fillStyle=mo?'#fff':st.lava;dot(g,mx,my,7.5);g.fillStyle=mo?st.ink:st.lava2;
-  g.beginPath();g.moveTo(mx,my-7);g.quadraticCurveTo(mx+5.5,my+1,mx,my+4.5);g.quadraticCurveTo(mx-5.5,my+1,mx,my-7);g.fill();break;
- case'crate':g.fillStyle=mo?'#fff':'#b9824a';g.fillRect(mx-10,my-10,20,20);g.strokeRect(mx-10,my-10,20,20);g.lineWidth=1.4;g.beginPath();g.moveTo(mx-10,my-10);g.lineTo(mx+10,my+10);g.moveTo(mx+10,my-10);g.lineTo(mx-10,my+10);g.stroke();break;
- case'barrel':g.fillStyle=mo?'#fff':'#9c6b3a';dot(g,mx,my,10);g.beginPath();g.arc(mx,my,10,0,7);g.stroke();g.lineWidth=1.2;g.beginPath();g.arc(mx,my,6,0,7);g.stroke();break;
- case'tree':{const P=[];for(let i=0;i<7;i++){const a=i*.8976;P.push([mx+Math.cos(a)*7.5,my+Math.sin(a)*7.5])}
-  g.fillStyle=st.ink;for(const [a,b] of P)dot(g,a,b,6.7);dot(g,mx,my,9);g.fillStyle=mo?'#fff':'#4f8a3a';for(const [a,b] of P)dot(g,a,b,5.2);dot(g,mx,my,8);
-  g.fillStyle=mo?st.ink:'#2f5f22';dot(g,mx-2,my-2,2.4);dot(g,mx+3,my+2.5,1.9);break}
- case'boulder':g.fillStyle=mo?'#fff':'#9a948a';poly([[-10,-3],[-6,-10],[3,-11],[10,-5],[11,4],[5,10],[-5,10],[-11,4]]);g.fill();g.stroke();
-  g.lineWidth=1.2;g.beginPath();g.moveTo(mx-3,my-4);g.lineTo(mx+2,my);g.lineTo(mx+1,my+5);g.stroke();break;
- case'coffin':g.fillStyle=mo?'#fff':'#5a3a22';poly([[-4,-13],[4,-13],[7,-6],[4,13],[-4,13],[-7,-6]],!v);g.fill();g.stroke();
-  g.strokeStyle=mo?st.ink:st.gold;g.lineWidth=1.5;poly([[0,-8],[0,7]],!v);g.stroke();poly([[-3,-4],[3,-4]],!v);g.stroke();break;
- case'table':{const r=bar(26,14);g.fillStyle=mo?'#fff':'#a9773f';g.fillRect(...r);g.strokeRect(...r);break}
- case'lever':g.fillStyle=st.ink;g.fillRect(mx-7,my+4,14,6);g.lineWidth=3;g.beginPath();g.moveTo(mx,my+5);g.lineTo(mx+7,my-8);g.stroke();g.fillStyle=st.danger;dot(g,mx+7,my-8,3.5);break;
- }
-}
-const orient=(x,y,o)=>{const hp=!!(at(x-1,y)&&at(x+1,y)),vp=!!(at(x,y-1)&&at(x,y+1));const v=hp&&!vp;return o.r?!v:v};
-function gridLines(g,MW,MH){g.beginPath();for(let i=0;i<=S.w;i++){g.moveTo(i*C,0);g.lineTo(i*C,MH)}for(let j=0;j<=S.h;j++){g.moveTo(0,j*C);g.lineTo(MW,j*C)}g.stroke()}
-function drawMap(g,st){
- const MW=S.w*C,MH=S.h*C;
- g.fillStyle=st.rock;g.fillRect(0,0,MW,MH);
- if(st.rgrid){g.strokeStyle=st.rgrid;g.lineWidth=1;gridLines(g,MW,MH)}
- if(st.hatch){g.save();g.beginPath();let any=0;
-  for(let y=0;y<S.h;y++)for(let x=0;x<S.w;x++){if(at(x,y))continue;let n=0;for(let j=-1;j<=1&&!n;j++)for(let i=-1;i<=1;i++)if(at(x+i,y+j)){n=1;break}if(n){g.rect(x*C,y*C,C,C);any=1}}
-  if(any){g.clip();g.strokeStyle=st.hatch;g.lineWidth=1.2;g.beginPath();for(let k=-MH;k<MW;k+=7){g.moveTo(k,MH);g.lineTo(k+MH,0)}g.stroke()}g.restore()}
- g.save();g.beginPath();let fl=0;
- for(let y=0;y<S.h;y++)for(let x=0;x<S.w;x++){const t=at(x,y);if(t){drawCell(g,st,x,y,t)}}
- for(let y=0;y<S.h;y++)for(let x=0;x<S.w;x++)if(at(x,y)){g.rect(x*C,y*C,C,C);fl=1}
- if(fl){g.clip();g.strokeStyle=st.grid;g.lineWidth=1;gridLines(g,MW,MH)}g.restore();
- g.strokeStyle=st.wall;g.lineWidth=3.5;g.lineCap='square';if(st.glow){g.shadowColor=st.glow;g.shadowBlur=8}g.beginPath();
- for(let y=0;y<S.h;y++)for(let x=0;x<S.w;x++){if(!at(x,y))continue;const px=x*C,py=y*C;
-  if(!at(x,y-1)){g.moveTo(px,py);g.lineTo(px+C,py)}if(!at(x,y+1)){g.moveTo(px,py+C);g.lineTo(px+C,py+C)}
-  if(!at(x-1,y)){g.moveTo(px,py);g.lineTo(px,py+C)}if(!at(x+1,y)){g.moveTo(px+C,py);g.lineTo(px+C,py+C)}}
- g.stroke();g.shadowBlur=0;g.lineCap='butt';
- const labels=[];
- for(const k in S.obj){const [x,y]=k.split(',').map(Number);if(!inb(x,y))continue;const o=S.obj[k];if(o.t==='num'||o.t==='text')labels.push([o,x,y]);else drawObj(g,st,o,x,y,orient(x,y,o))}
- g.lineJoin='round';g.textBaseline='middle';
- for(const [o,x,y] of labels){g.lineWidth=4;g.strokeStyle=st.floor;g.fillStyle=st.ink;
-  if(o.t==='num'){g.font='700 19px '+FF;g.textAlign='center';g.strokeText(o.n,x*C+C/2,y*C+C/2+1);g.fillText(o.n,x*C+C/2,y*C+C/2+1)}
-  else{g.font='500 13px '+FF;g.textAlign='left';g.strokeText(o.text,x*C+3,y*C+C/2);g.fillText(o.text,x*C+3,y*C+C/2)}}
-}
-function render(g,W,H,d,v,live){
- const st=STY[S.style]||STY.blue;g.setTransform(1,0,0,1,0,0);g.fillStyle=live?st.out:st.rock;g.fillRect(0,0,W,H);
- g.setTransform(d*v.z,0,0,d*v.z,d*v.x,d*v.y);drawMap(g,st);
- if(!live)return;
- if(ref.img&&ref.show){g.globalAlpha=ref.op;g.drawImage(ref.img,ref.x,ref.y,ref.img.width*ref.s,ref.img.height*ref.s);g.globalAlpha=1}
- g.lineWidth=1/v.z;g.strokeStyle='rgba(0,0,0,.4)';g.strokeRect(0,0,S.w*C,S.h*C);
- if(drag&&drag.type==='shape'){g.fillStyle='rgba(255,210,63,.5)';for(const [x,y] of shapeCells(drag.a,drag.b))if(inb(x,y))g.fillRect(x*C,y*C,C,C)}
- if(hover&&tool!=='pan'&&tool!=='image'&&!(drag&&drag.type!=='paint')){const bs=(tool==='paint'||tool==='erase'||tool==='line')?brush:1,s=-Math.floor((bs-1)/2);
-  g.strokeStyle='#ffd23f';g.lineWidth=2.5/v.z;g.strokeRect((hover.x+s)*C,(hover.y+s)*C,bs*C,bs*C)}
-}
-let raf=0;function draw(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;render(ctx,cv.width,cv.height,devicePixelRatio||1,view,true)})}
-function status(){const h=hover&&inb(hover.x,hover.y)?`Square ${hover.x+1}, ${hover.y+1} · ${at(hover.x,hover.y)>1?TT[at(hover.x,hover.y)].h+' · ':''}`:'';$('status').textContent=`${h}${S.w}×${S.h} (${S.w*5}×${S.h*5} ft) · ${Math.round(view.z*100)}%`}
+    <main>
+      <nav class="tools" id="tools" aria-label="Tools"></nav>
 
-/* ---------- editing ---------- */
-const snap=()=>JSON.stringify(S);
-function push(){hist.push(snap());if(hist.length>100)hist.shift();fut=[]}
-function undo(){if(A.on)endAuto(true);if(!hist.length)return;fut.push(snap());S=JSON.parse(hist.pop());changed()}
-function redo(){if(A.on)endAuto(true);if(!fut.length)return;hist.push(snap());S=JSON.parse(fut.pop());changed()}
-let saveT;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('dmm.map',snap())}catch(e){}},400)}
-function changed(){saveSoon();draw();renderKey();sync();status()}
-function brushAt(c){const t=tool==='erase'?0:terr,s=-Math.floor((brush-1)/2);for(let dy=s;dy<s+brush;dy++)for(let dx=s;dx<s+brush;dx++)setc(c.x+dx,c.y+dy,t)}
-function bres(a,b,pts){let x=a.x,y=a.y;const dx=Math.abs(b.x-x),dy=-Math.abs(b.y-y),sx=x<b.x?1:-1,sy=y<b.y?1:-1;let er=dx+dy;for(let n=0;n<2000;n++){pts.push([x,y]);if(x===b.x&&y===b.y)break;const e2=2*er;if(e2>=dy){er+=dy;x+=sx}if(e2<=dx){er+=dx;y+=sy}}}
-function shapeCells(a,b){const out=[];
- if(tool==='rect'){for(let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y);y++)for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x);x++)out.push([x,y]);return out}
- const pts=[],m=Math.abs(b.x-a.x)>=Math.abs(b.y-a.y)?{x:b.x,y:a.y}:{x:a.x,y:b.y};bres(a,m,pts);bres(m,b,pts);
- const s=-Math.floor((brush-1)/2),seen=new Set();
- for(const [x,y] of pts)for(let dy=s;dy<s+brush;dy++)for(let dx=s;dx<s+brush;dx++){const k=(x+dx)+','+(y+dy);if(!seen.has(k)){seen.add(k);out.push([x+dx,y+dy])}}
- return out}
-function flood(c){const from=at(c.x,c.y),to=terr;if(from===to)return;const st=[[c.x,c.y]];let n=0;
- while(st.length&&n<60000){const [x,y]=st.pop();if(!inb(x,y)||at(x,y)!==from)continue;setc(x,y,to);n++;st.push([x+1,y],[x-1,y],[x,y+1],[x,y-1])}}
-function place(c){const k=c.x+','+c.y,o=S.obj[k];
- if(o&&o.t===stamp){if(TURN.has(stamp))o.r=!o.r;else delete S.obj[k]}
- else{if(!at(c.x,c.y))setc(c.x,c.y,1);S.obj[k]={t:stamp,r:false}}}
-function numAt(c){const k=c.x+','+c.y;if(S.obj[k]&&S.obj[k].t==='num'){delete S.obj[k];return}
- const used=new Set(Object.values(S.obj).filter(o=>o.t==='num').map(o=>o.n));let n=1;while(used.has(n))n++;S.obj[k]={t:'num',n}}
-/* tidy: remove one-square bumps off wall faces, fill one-square dents, clear lone specks; squares with objects stay */
-function tidy(){const w=S.w,h=S.h,hasO=(x,y)=>!!S.obj[x+','+y],n4=(x,y)=>D4.reduce((s,[dx,dy])=>s+(at(x+dx,y+dy)?1:0),0);let n=0;
- for(let pass=0;pass<4;pass++){const set=[];
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const t=at(x,y),k=n4(x,y);
-   if(t){if(hasO(x,y))continue;if(!k)set.push([x,y,0]);else if(k===1){const [a,b]=D4.map(([dx,dy])=>[x+dx,y+dy]).find(([a,b])=>at(a,b));if(n4(a,b)>=3)set.push([x,y,0])}}
-   else if(k>=3){const cnt={};for(const [dx,dy] of D4){const v=at(x+dx,y+dy);if(v)cnt[v]=(cnt[v]||0)+1}set.push([x,y,+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]])}}
-  for(const [x,y,t] of set)setc(x,y,t);n+=set.length;if(!set.length)break}
- for(const c of comps(w,h,i=>S.cells[i]>0))if(c.length<3&&!c.some(i=>S.obj[(i%w)+','+((i/w)|0)])){for(const i of c)S.cells[i]=0;n+=c.length}
- return n}
-const cellOf=(px,py)=>({x:Math.floor((px-view.x)/view.z/C),y:Math.floor((py-view.y)/view.z/C)});
-function zoomAt(px,py,k){const z=clamp(view.z*k,.15,4);view.x=px-(px-view.x)*z/view.z;view.y=py-(py-view.y)*z/view.z;view.z=z;draw();status()}
-function zoomBy(k){const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,k)}
-function fitView(){const r=cv.getBoundingClientRect();if(!r.width)return;const z=clamp(Math.min((r.width-32)/(S.w*C),(r.height-32)/(S.h*C)),.15,4);view.z=z;view.x=(r.width-S.w*C*z)/2;view.y=(r.height-S.h*C*z)/2;draw();status()}
+      <section class="stage" id="stage">
+        <canvas id="map-canvas" aria-label="Dungeon map"></canvas>
+        <div class="status" id="status"></div>
+        <div class="zoom">
+          <button id="zoom-out" aria-label="Zoom out">−</button>
+          <button id="zoom-in" aria-label="Zoom in">+</button>
+          <button id="zoom-fit">Fit</button>
+        </div>
+      </section>
 
-/* ---------- pointer ---------- */
-cv.addEventListener('pointerdown',e=>{
- cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.offsetX,e.offsetY]);
- if(ptr.size===2){const [p,q]=[...ptr.values()];drag={type:'pinch',d:Math.hypot(p[0]-q[0],p[1]-q[1])||1,mx:(p[0]+q[0])/2,my:(p[1]+q[1])/2,v:{...view}};draw();return}
- if(ptr.size>2)return;
- const c=cellOf(e.offsetX,e.offsetY);hover=c;
- if(e.button===1||space||tool==='pan'||(tool==='image'&&!ref.img)){drag={type:'pan',sx:e.offsetX,sy:e.offsetY,vx:view.x,vy:view.y};if(tool==='image')toast('Load a screenshot first');return}
- if(A.on&&A.picking&&e.button===0){if(inb(c.x,c.y)&&A.stats&&A.sw===S.w&&A.sh===S.h){const o=(c.y*A.sw+c.x)*3;A.target=[A.stats[o],A.stats[o+1],A.stats[o+2]];A.mode='color';A.picking=false;rebuildSoon()}return}
- if(A.on)endAuto(true);
- if(e.button===2){const k=c.x+','+c.y;if(S.obj[k]){push();delete S.obj[k];changed()}return}
- if(tool==='image'){drag={type:'img',sx:e.offsetX,sy:e.offsetY,rx:ref.x,ry:ref.y};return}
- if(!inb(c.x,c.y))return;
- if(tool==='text'){textDlg(c);return}
- push();
- if(tool==='paint'||tool==='erase'){drag={type:'paint',last:c};brushAt(c);draw();return}
- if(tool==='rect'||tool==='line'){drag={type:'shape',a:c,b:c};draw();return}
- if(tool==='fill')flood(c);else if(tool==='stamp')place(c);else if(tool==='num')numAt(c);
- changed();
-});
-cv.addEventListener('pointermove',e=>{
- if(ptr.has(e.pointerId))ptr.set(e.pointerId,[e.offsetX,e.offsetY]);
- const c=cellOf(e.offsetX,e.offsetY),moved=!hover||c.x!==hover.x||c.y!==hover.y;hover=c;
- if(drag)switch(drag.type){
-  case'pinch':{if(ptr.size<2)break;const [p,q]=[...ptr.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]),mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2,z=clamp(drag.v.z*d/drag.d,.15,4);
-   view.z=z;view.x=mx-(drag.mx-drag.v.x)*z/drag.v.z;view.y=my-(drag.my-drag.v.y)*z/drag.v.z;status();break}
-  case'pan':view.x=drag.vx+e.offsetX-drag.sx;view.y=drag.vy+e.offsetY-drag.sy;break;
-  case'img':ref.x=drag.rx+(e.offsetX-drag.sx)/view.z;ref.y=drag.ry+(e.offsetY-drag.sy)/view.z;break;
-  case'paint':if(moved){const pts=[];bres(drag.last,c,pts);for(const [x,y] of pts)brushAt({x,y});drag.last=c}break;
-  case'shape':drag.b=c;break}
- if(moved||drag)draw();if(moved)status();
-});
-function up(e){ptr.delete(e.pointerId);if(!drag)return;const t=drag.type;
- if(t==='pinch'||t==='none'){drag=ptr.size?{type:'none'}:null;return}
- if(t==='shape')for(const [x,y] of shapeCells(drag.a,drag.b))setc(x,y,terr);
- drag=null;if(t==='paint'||t==='shape')changed();else{if(t==='img')saveRef();draw()}}
-cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-cv.addEventListener('pointerleave',()=>{if(!drag){hover=null;draw();status()}});
-cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*.0015))},{passive:false});
-addEventListener('keydown',e=>{
- if(!ovl.hidden){if(e.key==='Escape')closeDlg();return}
- if(e.target.matches('input,textarea,select'))return;
- const k=e.key.toLowerCase();
- if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();return}
- if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo();return}
- if(e.ctrlKey||e.metaKey||e.altKey)return;
- if(e.key===' '){space=true;stage.classList.add('grab');e.preventDefault();return}
- const t=TOOLS.find(t=>t[2].toLowerCase()===k);if(t){setTool(t[0]);return}
- if(k>='1'&&k<='3')setBrush(+k);
- if(k==='+'||k==='=')zoomBy(1.2);if(k==='-')zoomBy(1/1.2);
-});
-addEventListener('keyup',e=>{if(e.key===' '){space=false;stage.classList.toggle('grab',tool==='pan'||tool==='image')}});
+      <aside class="panel">
+        <section>
+          <h2>Build from a screenshot</h2>
+          <label class="button wide"
+            >Upload screenshot<input type="file" id="screenshot-input" accept="image/*" hidden
+          /></label>
+          <button id="rebuild-map" class="full-width" hidden>Rebuild map from screenshot</button>
 
-/* ---------- UI ---------- */
-function setTool(t){tool=t;for(const b of $('tools').children)b.classList.toggle('on',b.dataset.t===t);stage.classList.toggle('grab',t==='pan'||t==='image');swatches();draw()}
-function setBrush(b){brush=b;for(const x of $('brush').children)x.classList.toggle('on',+x.dataset.b===b);draw()}
-$('tools').append(...TOOLS.map(([id,n,k,svg])=>{const b=el('button',{title:`${n} (${k})`,onclick:()=>setTool(id)});b.dataset.t=id;b.innerHTML=svg+`<span class="sr">${n}</span>`;return b}));
-for(const b of $('brush').children)b.onclick=()=>setBrush(+b.dataset.b);
-function prev(c,fn){const d=devicePixelRatio||1;c.width=36*d;c.height=36*d;const g=c.getContext('2d');g.setTransform(36*d/C,0,0,36*d/C,0,0);fn(g)}
-function swatches(){const st=STY[S.style]||STY.blue,tb=$('terr'),ob=$('objs');tb.textContent='';ob.textContent='';
- for(const grp of TGROUPS){const box=el('div',{className:'sw'});tb.append(el('p',{className:'grp',textContent:grp}),box);
- const ORD={'Shallow water':1,'Water':2,'Deep water':3};
- TT.map((T,i)=>[T,i]).sort((x,y)=>(ORD[x[0].n]||9)-(ORD[y[0].n]||9)||x[1]-y[1]).forEach(([T,i])=>{if(T.g!==grp||T.hide)return;const n=T.n,c=el('canvas');box.append(el('button',{title:T.h,className:i===terr&&tool!=='stamp'?'on':'',onclick:()=>{terr=i;if(!['paint','rect','line','fill'].includes(tool))setTool('paint');else swatches()}},[c,el('span',{textContent:n})]));
-  prev(c,g=>{if(i){drawCell(g,st,0,0,i);return}g.fillStyle=st.rock;g.fillRect(0,0,C,C);g.strokeStyle=st.hatch||st.rgrid;g.lineWidth=1.2;g.beginPath();for(let k=-C;k<C;k+=7){g.moveTo(k,C);g.lineTo(k+C,0)}g.stroke()})})}
- for(const k in OBJ){const c=el('canvas');ob.append(el('button',{className:k===stamp&&tool==='stamp'?'on':'',onclick:()=>{stamp=k;setTool('stamp')}},[c,el('span',{textContent:OBJ[k]})]));
-  prev(c,g=>{g.fillStyle=st.floor;g.fillRect(0,0,C,C);drawObj(g,st,{t:k},0,0,false)})}}
-function renderKey(){const box=$('key');box.textContent='';
- if(S.sample)box.append(el('p',{className:'hint',textContent:'This is a sample map. Press New to start your own.'}));
- const nums=Object.values(S.obj).filter(o=>o.t==='num').map(o=>o.n).sort((a,b)=>a-b);
- if(!nums.length){box.append(el('p',{className:'hint',textContent:'Tag rooms with the Room number tool (N), then write what happens in each one here.'}));return}
- for(const n of nums){let pre;const ta=el('textarea',{rows:2,value:S.notes[n]||'',placeholder:`What's in room ${n}?`});ta.setAttribute('aria-label','Room '+n+' notes');
-  ta.onfocus=()=>{pre=snap()};ta.oninput=()=>{S.notes[n]=ta.value;saveSoon()};ta.onchange=()=>{if(pre){hist.push(pre);fut=[];pre=null;sync()}};
-  box.append(el('div',{className:'kr'},[el('span',{className:'badge',textContent:n}),ta]))}}
-function sync(){const ti=$('title');if(document.activeElement!==ti)ti.value=S.title;$('mw').value=S.w;$('mh').value=S.h;
- $('undo').disabled=!hist.length;$('redo').disabled=!fut.length;stage.style.background=(STY[S.style]||STY.blue).out;
- if(lastStyle!==S.style){lastStyle=S.style;swatches();renderStyles()}}
-{let pre;const ti=$('title');ti.onfocus=()=>{pre=snap()};ti.oninput=()=>{S.title=ti.value.slice(0,80);saveSoon()};ti.onchange=()=>{if(pre){hist.push(pre);fut=[];pre=null;sync()}}}
-function stylePrev(c,st){const d=devicePixelRatio||1;c.width=72*d;c.height=44*d;const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);
- g.fillStyle=st.rock;g.fillRect(0,0,72,44);if(st.hatch||st.rgrid){g.strokeStyle=st.hatch||st.rgrid;g.lineWidth=1;g.beginPath();for(let k=-44;k<72;k+=5){g.moveTo(k,44);g.lineTo(k+44,0)}g.stroke()}
- g.fillStyle=st.floor;g.fillRect(10,8,52,28);g.fillStyle=st.water;g.fillRect(46,22,16,14);g.strokeStyle=st.grid;g.lineWidth=1;g.beginPath();for(let x=23;x<62;x+=13){g.moveTo(x,8);g.lineTo(x,36)}g.moveTo(10,22);g.lineTo(62,22);g.stroke();
- g.strokeStyle=st.wall;g.lineWidth=2.5;if(st.glow){g.shadowColor=st.glow;g.shadowBlur=6}g.strokeRect(10,8,52,28);g.shadowBlur=0;
- g.fillStyle=st.ink;g.font='700 11px '+FF;g.textAlign='center';g.textBaseline='middle';g.fillText('1',23,16)}
-function renderStyles(){const wrap=$('styles');wrap.textContent='';for(const [gn,ks] of STG){const box=el('div',{className:'sw sty'});wrap.append(el('p',{className:'grp',textContent:gn}),box);for(const k of ks){const c=el('canvas');
- box.append(el('button',{className:k===S.style?'on':'',title:STYN[k]+(STYT[k]?' · '+STYT[k]:''),onclick:()=>{if(S.style===k)return;push();S.style=k;if(A.on){A.asty=false;syncAuto()}changed()}},[c,el('span',{textContent:STYN[k]})]));stylePrev(c,STY[k])}}}
-$('resize').onclick=()=>{if(A.on)endAuto(true);const w=clamp($('mw').value|0,8,150),h=clamp($('mh').value|0,8,150);if(w===S.w&&h===S.h)return;push();
- const cells=new Array(w*h).fill(0);for(let y=0;y<Math.min(h,S.h);y++)for(let x=0;x<Math.min(w,S.w);x++)cells[y*w+x]=at(x,y);
- for(const k in S.obj){const [x,y]=k.split(',').map(Number);if(x>=w||y>=h)delete S.obj[k]}S.cells=cells;S.w=w;S.h=h;changed();fitView()};
-$('undo').onclick=undo;$('redo').onclick=redo;
-$('zin').onclick=()=>zoomBy(1.25);$('zout').onclick=()=>zoomBy(1/1.25);$('zfit').onclick=fitView;
-$('tidy').onclick=()=>{if(A.on)endAuto(true);push();const n=tidy();if(!n){hist.pop();sync();toast('Edges already look tidy');return}changed();toast(`Tidied ${n} square${n>1?'s':''}. Undo puts them back.`)};
-$('new').onclick=()=>{if(A.on)endAuto(true);push();S=blank(40,30);changed();fitView();toast('Blank map. Undo brings the old one back.')};
+          <div id="autobuild-controls" hidden>
+            <p class="hint">
+              Your map was built from the screenshot. Adjust until the floors match, then press Done.
+            </p>
+            <label class="slider"
+              ><span>Squares <b id="auto-columns-value"></b></span
+              ><input type="range" id="auto-columns" min="16" max="150" step="1"
+            /></label>
+            <div class="row">
+              <span>Find floors by</span>
+              <div class="segmented" id="auto-mode">
+                <button data-mode="parchment">WoW map</button>
+                <button data-mode="brightness">Brightness</button>
+                <button data-mode="colour">Colour</button>
+              </div>
+            </div>
 
-/* ---------- dialogs, files ---------- */
-function openDlg(build){dlg.textContent='';build(dlg);ovl.hidden=false;const f=dlg.querySelector('input,textarea,button');if(f)f.focus()}
-function closeDlg(){ovl.hidden=true;dlg.textContent=''}
-ovl.addEventListener('pointerdown',e=>{if(e.target===ovl)closeDlg()});
-function textDlg(c){const k=c.x+','+c.y,ex=S.obj[k]&&S.obj[k].t==='text'?S.obj[k].text:'';
- openDlg(d=>{const inp=el('input',{value:ex,placeholder:'e.g. Boss: the Ash Lord',maxLength:120});
-  const ok=()=>{const v=inp.value.trim();push();if(v)S.obj[k]={t:'text',text:v};else delete S.obj[k];closeDlg();changed()};
-  inp.onkeydown=e=>{if(e.key==='Enter')ok()};
-  d.append(el('h3',{textContent:'Map label'}),inp,el('div',{className:'row end'},[ex?el('button',{textContent:'Remove',onclick:()=>{push();delete S.obj[k];closeDlg();changed()}}):'',el('button',{textContent:'Cancel',onclick:closeDlg}),el('button',{className:'pri',textContent:'Place label',onclick:ok})]))})}
-const fname=()=>(S.title.replace(/[^\w\- ]+/g,'').trim()||'dungeon').slice(0,60);
-async function offer(name,data,isPng){
- if(dl){try{await dl.save({filename:name,data});toast('Saved '+name);return}catch(err){const c=err&&err.code;if(c==='declined'){toast('Save cancelled');return}if(c==='rate_limited'){toast('A save is already waiting. Try again in a moment.');return}}}
- try{const blob=data instanceof Blob?data:new Blob([data],{type:'application/json'}),u=URL.createObjectURL(blob),a=el('a',{href:u,download:name});
-  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast('Saved '+name);return}catch(e){}
- if(isPng){const url=URL.createObjectURL(data);openDlg(d=>d.append(el('h3',{textContent:'Your map'}),el('p',{className:'hint',textContent:'Right-click or long-press the image to save it.'}),el('img',{src:url,alt:'Exported map'}),el('div',{className:'row end'},[el('button',{textContent:'Close',onclick:closeDlg})])))}
- else openDlg(d=>{const ta=el('textarea',{rows:8,value:data,readOnly:true});d.append(el('h3',{textContent:'Map file'}),el('p',{className:'hint',textContent:'Copy this text into a .json file to keep your map. Open loads it back.'}),ta,el('div',{className:'row end'},[el('button',{textContent:'Copy',onclick:async()=>{try{await navigator.clipboard.writeText(data);toast('Copied')}catch(e){ta.select();toast('Press Ctrl+C to copy')}}}),el('button',{textContent:'Close',onclick:closeDlg})]))})}
-$('save').onclick=()=>offer(fname()+'.json',snap(),false);
-$('png').onclick=()=>{const MW=S.w*C+PAD*2,MH=S.h*C+PAD*2,sc=Math.min(2,8000/Math.max(MW,MH)),c2=document.createElement('canvas');
- c2.width=Math.round(MW*sc);c2.height=Math.round(MH*sc);render(c2.getContext('2d'),c2.width,c2.height,sc,{x:PAD,y:PAD,z:1},false);
- c2.toBlob(b=>{if(b)offer(fname()+'.png',b,true);else toast('Could not make the image')},'image/png')};
-function clean(o){if(!o||typeof o!=='object')return null;const w=o.w|0,h=o.h|0;if(w<4||h<4||w>200||h>200||!Array.isArray(o.cells)||o.cells.length!==w*h)return null;
- const r=blank(w,h);r.title=String(o.title||'Untitled dungeon').slice(0,80);r.style=Object.hasOwn(STY,o.style)?o.style:'blue';r.cells=o.cells.map(v=>{v=v|0;return v>=0&&v<TER.length?(TT[v].hide?2:v):0});
- if(o.obj&&typeof o.obj==='object')for(const k in o.obj){const v=o.obj[k];if(!/^\d+,\d+$/.test(k)||!v)continue;
-  if(v.t==='num'){const n=v.n|0;if(n>0)r.obj[k]={t:'num',n}}else if(v.t==='text'){const s=String(v.text||'').slice(0,120);if(s)r.obj[k]={t:'text',text:s}}else if(Object.hasOwn(OBJ,v.t))r.obj[k]={t:v.t,r:!!v.r}}
- if(o.notes&&typeof o.notes==='object')for(const n in o.notes)if(/^\d+$/.test(n))r.notes[n]=String(o.notes[n]).slice(0,4000);
- if(o.sample)r.sample=true;return r}
-function loadMapText(txt){let m=null;try{m=clean(JSON.parse(txt))}catch(e){}if(!m){toast("That file isn't a map from this tool");return}if(A.on)endAuto(true);push();S=m;changed();fitView();toast('Map opened')}
-$('open').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(loadMapText);e.target.value=''};
-function saveRef(){try{localStorage.setItem('dmm.refm',JSON.stringify({x:ref.x,y:ref.y,s:ref.s,op:ref.op,show:ref.show}))}catch(e){}}
-function syncRef(){syncAuto();$('refc').hidden=!ref.img;$('rshow').checked=ref.show;$('rop').value=ref.op;$('rsc').value=Math.log2(ref.s)}
-function loadRef(src,fresh,meta){const im=new Image();im.onload=()=>{ref.img=im;
- if(fresh){Object.assign(ref,{x:0,y:0,s:S.w*C/im.width,op:.5,show:true});try{localStorage.setItem('dmm.refi',src)}catch(e){toast('Screenshot loaded, but it is too large to keep after a reload')}saveRef();startAuto();toast('Built a map from your screenshot. Adjust it in the panel, then press Done.')}
- else if(meta)for(const k of['x','y','s','op'])if(typeof meta[k]==='number'&&isFinite(meta[k]))ref[k]=meta[k];if(meta&&!fresh)ref.show=meta.show!==false;
- syncRef();draw()};im.src=src}
-function readImg(f){A.fname=f.name||'';const r=new FileReader();r.onload=()=>loadRef(String(r.result),true);r.readAsDataURL(f)}
-$('img').onchange=e=>{const f=e.target.files[0];if(f)readImg(f);e.target.value=''};
-$('rshow').onchange=e=>{ref.show=e.target.checked;saveRef();draw()};
-$('rop').oninput=e=>{ref.op=+e.target.value;draw()};$('rop').onchange=saveRef;
-$('rsc').oninput=e=>{ref.s=2**+e.target.value;draw()};$('rsc').onchange=saveRef;
-$('rfit').onclick=()=>{if(!ref.img)return;ref.x=0;ref.y=0;ref.s=S.w*C/ref.img.width;syncRef();saveRef();draw()};
-$('rmove').onclick=()=>setTool('image');
-$('rdel').onclick=()=>{if(A.on)endAuto(true);ref.img=null;try{localStorage.removeItem('dmm.refi')}catch(e){}if(tool==='image')setTool('paint');syncRef();draw()};
-stage.addEventListener('dragover',e=>e.preventDefault());
-stage.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;if(f.type.startsWith('image/'))readImg(f);else f.text().then(loadMapText)});
+            <div id="parchment-controls">
+              <label class="slider"
+                ><span>Floors</span><input type="range" id="auto-floors" min="0.4" max="1.6" step="0.05"
+              /></label>
+              <label class="slider"
+                ><span>Dark areas</span><input type="range" id="auto-dark" min="0" max="1" step="0.02"
+              /></label>
+              <div class="row">
+                <label
+                  >Dark areas are
+                  <select id="auto-dark-terrain">
+                    <option value="3">Lava</option>
+                    <option value="0">Wall</option>
+                    <option value="4">Pit</option>
+                    <option value="2">Water</option>
+                    <option value="23">Shallow water</option>
+                    <option value="6">Deep water</option>
+                    <option value="25">Mud</option>
+                    <option value="26">Cooled lava</option>
+                    <option value="29">Blood</option>
+                    <option value="17">Fel</option>
+                    <option value="16">Slime</option>
+                    <option value="15">Swamp</option>
+                    <option value="18">Void</option>
+                    <option value="7">Ice</option>
+                  </select>
+                </label>
+              </div>
+              <label class="check"
+                ><input type="checkbox" id="auto-main-area" /> Main area only (skips titles and art)</label
+              >
+              <label class="check"
+                ><input type="checkbox" id="auto-tint" /> Tinted floors become terrain</label
+              >
+              <div id="tint-controls" class="row">
+                <label
+                  >Blue
+                  <select id="tint-blue"></select
+                ></label>
+                <label
+                  >Green
+                  <select id="tint-green"></select
+                ></label>
+                <label
+                  >Pink
+                  <select id="tint-pink"></select
+                ></label>
+              </div>
+            </div>
 
-/* ---------- auto build from screenshot ---------- */
-const A={on:false,base:null,n:50,mode:'bright',sens:.8,dark:.62,dtype:3,main:true,px:null,bg:null,th:128,inv:false,tol:60,target:null,smooth:true,minr:4,liq:true,picking:false,stats:null,sw:0,sh:0,cleanObj:false,
- tint:false,tb:2,tg:16,tp:1,asty:true,styWhy:'',fname:''};
-const lum=(r,g,b)=>.299*r+.587*g+.114*b;
-function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return[h,mx?d/mx:0,mx]}
-function stats(){const w=A.n,h=clamp(Math.round(A.n*ref.img.height/ref.img.width),4,150);if(A.stats&&A.sw===w&&A.sh===h)return A.stats;
- const k=4,c=document.createElement('canvas');c.width=w*k;c.height=h*k;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
- g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);g.drawImage(ref.img,0,0,c.width,c.height);const d=g.getImageData(0,0,c.width,c.height).data,W=c.width,out=new Float32Array(w*h*3);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){let r=0,gg=0,b=0;for(let j=0;j<k;j++)for(let i=0;i<k;i++){const p=((y*k+j)*W+x*k+i)*4;r+=d[p];gg+=d[p+1];b+=d[p+2]}const o=(y*w+x)*3;out[o]=r/16;out[o+1]=gg/16;out[o+2]=b/16}
- const P=W*c.height,GR=new Float32Array(P),BR=new Float32Array(P),LL=new Float32Array(P);
- for(let i=0;i<P;i++){const r=d[i*4]+1,gg=d[i*4+1]+1,b=d[i*4+2]+1;GR[i]=gg/r;BR[i]=b/r;LL[i]=.299*r+.587*gg+.114*b}
- const med=a=>{const t=Float32Array.from(a).sort();return t[t.length>>1]};
- A.px={GR,BR,LL,W};A.bg={gr:med(GR),br:med(BR),L:med(LL)};
- A.stats=out;A.sw=w;A.sh=h;return out}
-function otsu(st,n){const hs=new Array(256).fill(0);for(let i=0;i<n;i++)hs[clamp(Math.round(lum(st[i*3],st[i*3+1],st[i*3+2])),0,255)]++;
- let sum=0;for(let i=0;i<256;i++)sum+=i*hs[i];let sB=0,wB=0,best=-1,th=128;
- for(let t=0;t<256;t++){wB+=hs[t];if(!wB)continue;const wF=n-wB;if(!wF)break;sB+=t*hs[t];const v=wB*wF*((sB/wB)-((sum-sB)/wF))**2;if(v>best){best=v;th=t}}return th}
-function guess(){const st=stats(),w=A.sw,h=A.sh;A.th=otsu(st,w*h);let s=0,n=0;const add=(x,y)=>{const o=(y*w+x)*3;s+=lum(st[o],st[o+1],st[o+2]);n++};
- for(let x=0;x<w;x++){add(x,0);add(x,h-1)}for(let y=0;y<h;y++){add(0,y);add(w-1,y)}A.inv=s/n>A.th;
- const b=A.bg;A.mode=b.gr>.55&&b.gr<.88&&b.br<.55&&b.L>50?'parch':'bright'}
-const D4=[[1,0],[-1,0],[0,1],[0,-1]];
-function comps(w,h,m){const N=w*h,seen=new Uint8Array(N),out=[];for(let s=0;s<N;s++){if(seen[s]||!m(s))continue;const c=[s];seen[s]=1;let edge=false;
- for(let q=0;q<c.length;q++){const i=c[q],x=i%w,y=(i/w)|0;if(!x||!y||x===w-1||y===h-1)edge=true;for(const [dx,dy] of D4){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const k=yy*w+xx;if(!seen[k]&&m(k)){seen[k]=1;c.push(k)}}}
- c.edge=edge;out.push(c)}return out}
-function grow(w,h,f,allow){const g=f.slice();for(let i=0;i<w*h;i++){if(f[i]||!allow[i])continue;const x=i%w,y=(i/w)|0;if((x&&f[i-1])||(x<w-1&&f[i+1])||(y&&f[i-w])||(y<h-1&&f[i+w]))g[i]=1}return g}
-function classifyParch(){stats();const w=A.sw,h=A.sh,N=w*h,k=4,{GR,BR,LL,W}=A.px,b=A.bg,dV=.25-.21*A.dark;
- const Sc=new Float32Array(N),Wc=new Float32Array(N),Rc=new Float32Array(N),Vc=new Float32Array(N);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){const c=y*w+x;let s=0,wk=0,rm=0,v=0;
-  for(let j=0;j<k;j++)for(let i=0;i<k;i++){const p=(y*k+j)*W+x*k+i,gr=GR[p],L=LL[p];
-   const fs=Math.max((gr-b.gr)/.10,(BR[p]-b.br)/.16,(L/b.L-1)/.35)*A.sens;
-   if(L>60){if(fs>1)s++;if(fs>.45)wk++;if(fs>.3)rm++}
-   if(gr<b.gr-dV&&L>40&&L<b.L*1.15)v++}
-  Sc[c]=s/16;Wc[c]=wk/16;Rc[c]=rm/16;Vc[c]=v/16}
- const dark=new Uint8Array(N),S=new Uint8Array(N),Wk=new Uint8Array(N),R=new Uint8Array(N);
- for(let i=0;i<N;i++){dark[i]=Vc[i]>=.4;S[i]=Sc[i]>=.45;Wk[i]=(Wc[i]>=.4&&!dark[i])||S[i];R[i]=Rc[i]>=.3&&!dark[i]}
- let F=new Uint8Array(N);for(const c of comps(w,h,i=>Wk[i]))if(c.some(i=>S[i]))for(const i of c)F[i]=1;
- if(A.main){const cs=comps(w,h,i=>F[i]);const big=Math.max(0,...cs.map(c=>c.length));for(const c of cs)if(c.length<.2*big)for(const i of c)F[i]=0}
- F=grow(w,h,F,R);
- const dt=+A.dtype,out=new Array(N).fill(0),D=new Uint8Array(N);
- for(let i=0;i<N;i++){if(F[i])out[i]=1;else if(dark[i])D[i]=1}
- const mr=Math.max(1,A.minr);
- for(const c of comps(w,h,i=>out[i]===1))if(c.length<mr)for(const i of c)out[i]=0;
- for(const c of comps(w,h,i=>D[i]))if(c.length<mr)for(const i of c)D[i]=0;
- for(const c of comps(w,h,i=>out[i]===0&&!D[i]))if(c.length<6&&!c.edge)for(const i of c)out[i]=1;
- let nf=Uint8Array.from(out,v=>v===1?1:0);nf=grow(w,h,grow(w,h,nf,new Uint8Array(N).fill(1)),new Uint8Array(N).fill(1));
- for(const c of comps(w,h,i=>D[i]&&out[i]!==1)){if(c.some(i=>nf[i]))for(const i of c)out[i]=dt}
- if(A.tint)tintFloors(out,w,h);
- return out}
-/* tinted floors: compare each floor square's colour with the typical floor colour; sizeable blue/green/pink patches become terrain */
-function tintFloors(out,w,h){const st=A.stats,N=w*h,gr=new Float32Array(N),br=new Float32Array(N),fl=[];
- for(let i=0;i<N;i++){const r=st[i*3]+1;gr[i]=(st[i*3+1]+1)/r;br[i]=(st[i*3+2]+1)/r;if(out[i]===1)fl.push(i)}
- if(!fl.length)return;const md=a=>{const t=fl.map(i=>a[i]).sort((x,y)=>x-y);return t[t.length>>1]},mg=md(gr),mb=md(br);
- const rules=[[+A.tb,(dg,db)=>db>.10&&db>dg+.05],[+A.tg,(dg,db)=>dg>.10&&dg>db+.02],[+A.tp,(dg,db)=>dg<-.07&&db>-.14]];
- for(const [t,m] of rules){if(t===1)continue;for(const c of comps(w,h,i=>out[i]===1&&m(gr[i]-mg,br[i]-mb)))if(c.length>=6)for(const i of c)out[i]=t}}
-function pickStyle(cells,fallback){const s=(A.fname+' '+S.title).toLowerCase().replace(/[^a-z ]/g,'').replace(/ +/g,'');
- for(const k in DUNG)if(DUNG[k].split(' ').some(d=>s.includes(d)))return[k,'matches the dungeon name'];
- const cnt={};let fl=0;for(const t of cells)if(t){fl++;const k=TSTY[t];if(k)cnt[k]=(cnt[k]||0)+1}
- const best=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
- if(best&&cnt[best]>=Math.max(4,fl*.03))return[best,'the map has a lot of '+TWHY[best]];
- return[fallback,'']}
-function classify(){if(A.mode==='parch')return classifyParch();const st=stats(),w=A.sw,h=A.sh,N=w*h;let f=new Uint8Array(N);
- for(let i=0;i<N;i++){const r=st[i*3],g=st[i*3+1],b=st[i*3+2];
-  if(A.mode==='color'&&A.target){const t=A.target;f[i]=Math.hypot(r-t[0],g-t[1],b-t[2])<A.tol?1:0}else{const L=lum(r,g,b);f[i]=(A.inv?L<A.th:L>A.th)?1:0}}
- if(A.smooth){const g2=new Uint8Array(N);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let c=0;for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const xx=x+i,yy=y+j;if(xx>=0&&yy>=0&&xx<w&&yy<h)c+=f[yy*w+xx]}const i=y*w+x;g2[i]=f[i]?(c<=2?0:1):(c>=6?1:0)}f=g2}
- if(A.minr>0)for(const val of[1,0]){const seen=new Uint8Array(N);for(let s=0;s<N;s++){if(seen[s]||f[s]!==val)continue;const comp=[s];seen[s]=1;let edge=false;
-  for(let q=0;q<comp.length;q++){const i=comp[q],x=i%w,y=(i/w)|0;if(!x||!y||x===w-1||y===h-1)edge=true;
-   for(const [dx,dy] of[[1,0],[-1,0],[0,1],[0,-1]]){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h)continue;const k=yy*w+xx;if(!seen[k]&&f[k]===val){seen[k]=1;comp.push(k)}}}
-  if(comp.length<A.minr&&!(val===0&&edge))for(const i of comp)f[i]=1-val}}
- const out=new Array(N).fill(0);let floors=0,liq=0;
- for(let i=0;i<N;i++){if(!f[i])continue;floors++;let t=1;if(A.liq){const [hh,s,v]=hsv(st[i*3],st[i*3+1],st[i*3+2]);if(hh>=170&&hh<=250&&s>.35&&v>.25)t=2;else if((hh<35||hh>340)&&s>.6&&v>.5)t=3}if(t>1)liq++;out[i]=t}
- if(liq>floors*.35)for(let i=0;i<N;i++)if(out[i]>1)out[i]=1;
- return out}
-function rebuild(){if(!A.on||!ref.img)return;const cells=classify(),w=A.sw,h=A.sh,b=JSON.parse(A.base);
- let style=S.style;if(A.asty)[style,A.styWhy]=pickStyle(cells,b.style);
- Object.assign(b,{w,h,cells,style,title:S.title});if(A.cleanObj){b.obj={};b.notes={}}
- for(const k in b.obj){const [x,y]=k.split(',').map(Number);if(x>=w||y>=h)delete b.obj[k]}delete b.sample;S=b;
- ref.x=0;ref.y=0;ref.s=w*C/ref.img.width;saveRef();syncRef();changed()}
-let ar=0;const rebuildSoon=()=>{syncAuto();if(!ar)ar=requestAnimationFrame(()=>{ar=0;rebuild()})};
-function startAuto(){if(!ref.img)return;if(A.on)endAuto(true);push();if(S.sample)S.title='New dungeon';A.base=snap();A.cleanObj=!!S.sample||!Object.keys(S.obj).length;
- Object.assign(A,{on:true,picking:false,stats:null,n:clamp(Math.round(ref.img.width/9),30,120),mode:'bright',target:null});
- if(tool==='image')setTool('paint');stats();guess();rebuild();fitView()}
-function endAuto(keep){if(!A.on)return;A.on=false;A.picking=false;if(!keep){S=JSON.parse(A.base);if(hist[hist.length-1]===A.base)hist.pop();changed()}A.base=null;syncAuto()}
-function syncAuto(){$('abuild').hidden=!ref.img||A.on;$('autoc').hidden=!A.on;if(!A.on)return;
- $('an').value=A.n;$('anv').textContent=A.n;$('ath').value=A.th;$('ainv').checked=A.inv;$('atol').value=A.tol;$('asm').checked=A.smooth;$('amin').value=A.minr;$('aminv').textContent=A.minr;$('aliq').checked=A.liq;
- for(const b of $('amode').children)b.classList.toggle('on',b.dataset.m===A.mode);$('abright').hidden=A.mode!=='bright';$('aparch').hidden=A.mode!=='parch';$('asmrow').hidden=$('aliqrow').hidden=A.mode==='parch';$('asens').value=A.sens;$('adark').value=A.dark;$('adtype').value=A.dtype;$('amain').checked=A.main;$('acolor').hidden=A.mode!=='color';
- $('atint').checked=A.tint;$('atintc').hidden=!A.tint;$('atb').value=A.tb;$('atg').value=A.tg;$('atp').value=A.tp;$('asty').checked=A.asty;
- $('astyh').textContent=A.asty?`Style: ${STYN[S.style]||S.style}${A.styWhy?' because '+A.styWhy:' (nothing to match, kept as is)'}.`:'';$('astyh').hidden=!A.asty;
- $('aswatch').style.background=A.target?`rgb(${A.target.map(Math.round).join(',')})`:'transparent';$('apick').classList.toggle('on',A.picking)}
-function pickMode(){A.picking=true;if(!ref.show){ref.show=true;syncRef();draw()}syncAuto();toast('Click a floor area on the map to pick its colour')}
-$('abuild').onclick=startAuto;
-$('an').oninput=e=>{A.n=+e.target.value;rebuildSoon()};
-$('ath').oninput=e=>{A.th=+e.target.value;rebuildSoon()};
-$('ainv').onchange=e=>{A.inv=e.target.checked;rebuildSoon()};
-$('atol').oninput=e=>{A.tol=+e.target.value;rebuildSoon()};
-$('asm').onchange=e=>{A.smooth=e.target.checked;rebuildSoon()};
-$('amin').oninput=e=>{A.minr=+e.target.value;rebuildSoon()};
-$('aliq').onchange=e=>{A.liq=e.target.checked;rebuildSoon()};
-$('asens').oninput=e=>{A.sens=+e.target.value;rebuildSoon()};
-$('adark').oninput=e=>{A.dark=+e.target.value;rebuildSoon()};
-$('adtype').onchange=e=>{A.dtype=+e.target.value;rebuildSoon()};
-$('amain').onchange=e=>{A.main=e.target.checked;rebuildSoon()};
-{const opts=[[1,'Floor (no change)'],...TT.map((T,i)=>[i,T.n]).filter(([i,n])=>i>1&&!TT[i].hide).sort((a,b)=>a[1].localeCompare(b[1]))];
- for(const [id,key] of[['atb','tb'],['atg','tg'],['atp','tp']]){const s=$(id);for(const [v,n] of opts)s.append(el('option',{value:v,textContent:n}));s.onchange=e=>{A[key]=+e.target.value;rebuildSoon()}}}
-$('atint').onchange=e=>{A.tint=e.target.checked;rebuildSoon()};
-$('asty').onchange=e=>{A.asty=e.target.checked;if(!A.asty&&A.base)S.style=JSON.parse(A.base).style;rebuildSoon()};
-for(const b of $('amode').children)b.onclick=()=>{A.mode=b.dataset.m;if(A.mode==='color'&&!A.target)pickMode();rebuildSoon()};
-$('apick').onclick=pickMode;
-$('adone').onclick=()=>{endAuto(true);toast('Map kept. Add doors, stairs and room numbers next.')};
-$('acancel').onclick=()=>endAuto(false);
+            <div id="brightness-controls">
+              <label class="slider"
+                ><span>Cutoff</span><input type="range" id="auto-threshold" min="0" max="255" step="1"
+              /></label>
+              <label class="check"
+                ><input type="checkbox" id="auto-invert" /> Floors are darker than walls</label
+              >
+            </div>
 
-/* ---------- start ---------- */
-function sample(){S=blank(36,26);S.title='The Drowned Vault';S.sample=true;
- const R=(x,y,w,h,t)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)setc(i,j,t)},O=(x,y,t,ex)=>{S.obj[x+','+y]=Object.assign({t},ex||{})};
- R(2,10,7,6,1);R(9,12,5,1,1);R(14,8,9,10,1);R(16,10,5,6,2);R(14,1,10,3,1);R(18,4,1,4,1);R(23,12,4,1,1);R(27,9,8,9,1);R(29,11,4,4,3);R(18,18,1,4,1);R(12,22,14,3,1);
- for(const [x,y] of[[22,23],[23,23],[24,22],[23,24],[33,15],[34,16]])setc(x,y,5);setc(15,23,4);
- O(3,12,'stairs');O(13,12,'door');O(18,7,'door');O(26,12,'secret');O(18,19,'bars');O(18,20,'trap');
- for(const [x,y] of[[15,9],[21,9],[15,16],[21,16]])O(x,y,'pillar');O(19,1,'altar');O(16,1,'statue');O(22,1,'statue');
- O(33,10,'chest');O(25,24,'chest');O(30,16,'boss');O(5,14,'mob');O(7,11,'mob');O(17,12,'mob');
- [[5,11],[18,9],[15,2],[28,10],[13,23]].forEach(([x,y],i)=>O(x,y,'num',{n:i+1}));O(23,13,'text',{text:'Secret door (DC 15)'});
- Object.assign(S.notes,{1:'Entry hall. Stairs up to the surface. Two goblin lookouts.',2:'Flooded gallery. Knee-deep water is difficult terrain; an eel waits in the pool.',3:'Shrine of the tide. The altar holds the vault key; the statues wake if it is taken.',4:'Forge. Boss fight. Lava deals 10 (3d6) fire damage on entry.',5:'Collapsed cells. Rubble is difficult terrain; hidden pit (DC 13 Perception).'})}
-try{S=clean(JSON.parse(localStorage.getItem('dmm.map')||'null'))}catch(e){S=null}
-if(!S)sample();
-sync();swatches();renderKey();setTool('paint');setBrush(1);
-try{const src=localStorage.getItem('dmm.refi');if(src&&src.startsWith('data:image/')){let m=null;try{m=JSON.parse(localStorage.getItem('dmm.refm')||'null')}catch(e){}loadRef(src,false,m)}}catch(e){}
-const ro=new ResizeObserver(()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.max(1,Math.round(r.width*d));cv.height=Math.max(1,Math.round(r.height*d));if(!fitted&&r.width){fitted=true;fitView()}draw()});
-ro.observe(stage);
-if(document.fonts)document.fonts.ready.then(()=>{draw();swatches()});
-(async()=>{try{if(window.claude&&claude.use)dl=await claude.use('downloads')}catch(e){dl=null}})();
-status();
-}
-</script>
-</body>
+            <div id="colour-controls" hidden>
+              <div class="row">
+                <button id="pick-colour">Pick floor colour</button
+                ><span id="colour-swatch" class="colour-swatch"></span>
+              </div>
+              <label class="slider"
+                ><span>Match</span><input type="range" id="auto-tolerance" min="10" max="220" step="1"
+              /></label>
+            </div>
+
+            <label class="check" id="smooth-row"
+              ><input type="checkbox" id="auto-smooth" /> Smooth jagged edges</label
+            >
+            <label class="slider"
+              ><span>Specks <b id="auto-min-region-value"></b></span
+              ><input type="range" id="auto-min-region" min="0" max="40" step="1"
+            /></label>
+            <label class="check" id="liquids-row"
+              ><input type="checkbox" id="auto-liquids" /> Find water and lava</label
+            >
+            <label class="check"><input type="checkbox" id="auto-style" /> Pick a map style to match</label>
+            <p class="hint" id="auto-style-reason"></p>
+            <div class="row end">
+              <button id="auto-cancel">Cancel</button><button id="auto-done" class="primary">Done</button>
+            </div>
+            <p class="hint">
+              Parchment-style WoW maps use "WoW map" automatically. Missing floors? Raise Floors. Other maps:
+              try Brightness, or Colour and click a floor spot. Crop out game UI for best results.
+            </p>
+          </div>
+
+          <div id="screenshot-controls" hidden>
+            <label class="check"><input type="checkbox" id="screenshot-visible" /> Show screenshot</label>
+            <label class="slider"
+              >Opacity <input type="range" id="screenshot-opacity" min="0.05" max="1" step="0.05"
+            /></label>
+            <label class="slider"
+              >Scale <input type="range" id="screenshot-scale" min="-4" max="3" step="0.01"
+            /></label>
+            <div class="row">
+              <button id="screenshot-fit">Fit width</button><button id="screenshot-move">Move</button
+              ><button id="screenshot-remove">Remove</button>
+            </div>
+          </div>
+          <p class="hint">
+            Upload or drop a screenshot of the dungeon's in-game or guide map and it becomes a grid map. The
+            screenshot stays faded on top so you can fix spots by hand with the tools.
+          </p>
+        </section>
+
+        <section>
+          <h2>Terrain</h2>
+          <div id="terrain-palette"></div>
+          <div class="row">
+            <span>Brush</span>
+            <div class="segmented" id="brush-size">
+              <button data-size="1">1</button><button data-size="2">2</button><button data-size="3">3</button>
+            </div>
+          </div>
+          <div class="row"><button id="tidy-edges">Tidy edges</button></div>
+          <p class="hint">
+            Tidy edges smooths one-square bumps and dents along walls and clears stray squares. Squares with
+            objects are left alone.
+          </p>
+        </section>
+
+        <section>
+          <h2>Objects</h2>
+          <div class="palette" id="object-palette"></div>
+          <p class="hint">Click a door or stairs again to turn it. Right-click removes any object.</p>
+        </section>
+
+        <section>
+          <h2>Room key</h2>
+          <div id="room-key"></div>
+        </section>
+
+        <section>
+          <h2>Map</h2>
+          <h2 class="subheading">Style</h2>
+          <div id="style-picker"></div>
+          <div class="row">
+            <label>W <input type="number" id="map-width" min="8" max="150" /></label>
+            <label>H <input type="number" id="map-height" min="8" max="150" /></label>
+            <button id="resize-map">Resize</button>
+          </div>
+          <p class="hint">
+            1 square = 5 ft. Space-drag or two fingers to pan, wheel or pinch to zoom. Keys: P R L F E O N T H
+            I, 1–3 brush.
+          </p>
+        </section>
+      </aside>
+    </main>
+
+    <div class="overlay" id="dialog-overlay" hidden>
+      <div class="dialog" id="dialog" role="dialog" aria-modal="true"></div>
+    </div>
+    <div class="toast" id="toast" role="status"></div>
+  </body>
 </html>

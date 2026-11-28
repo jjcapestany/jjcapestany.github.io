@@ -1,9 +1,28 @@
 # Dungeon Map Maker
 
-A single-file web app for making grid-based D&D battle maps (1 square = 5 ft), with an auto-build mode
-that turns a World of Warcraft dungeon map screenshot into a grid map.
+A web app for making grid-based D&D battle maps (1 square = 5 ft), with an auto-build mode that turns a
+World of Warcraft dungeon map screenshot into a grid map.
 
-Open `index.html` in a browser. No build step, no dependencies. See `CLAUDE.md` for how the code is laid out.
+Live at https://isthisagrilledcheese.com
 
+## Develop
+
+```sh
+npm install
+npm run dev      # http://localhost:5173
+npm run lint
+npm run format
+```
+
+The app is plain ES modules with no build step, so it needs to be served over HTTP (opening `index.html`
+from disk won't load the modules). Pushing to `main` deploys to GitHub Pages.
+
+## Layout
+
+- `index.html`, `styles.css`, `src/main.js`: page, styles and entry point.
+- `src/map`, `src/render`, `src/autobuild`: map logic, canvas drawing and screenshot recognition (no DOM).
+- `src/app`, `src/ui`: editor state, undo, storage and the user interface.
 - `eval/`: reference screenshot, hand-made ground truth, and a Python version of the auto-build algorithm.
-- `tests/browser_test.py`: runs the page in headless Chromium and scores auto-build against the ground truth.
+- `tests/`: Playwright browser tests (`python tests/browser_test.py`, `features_test.py`, `download_test.py`).
+
+See `CLAUDE.md` for details, including the rules that keep saved maps loading.

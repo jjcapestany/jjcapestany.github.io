@@ -1,0 +1,485 @@
+/**
+ * Terrain drawing. Each square is filled with its terrain colour and then decorated with a pattern.
+ * Decorations are positioned with a per-square hash so neighbouring squares don't look identical.
+ */
+import { CELL } from "../constants.js";
+import { TERRAINS, FLOOR, WATER, LAVA, PIT, RUBBLE } from "../data/terrain.js";
+import { MAP_STYLES, PRINT_STYLE } from "../data/map-styles.js";
+import { dot, cellHash } from "./canvas-utils.js";
+
+/**
+ * Pattern painters for terrains with a `pattern`. Each gets the square's pixel origin (px, py),
+ * its hash, rand(i) (a 0-19 value derived from the hash), print (1 in the print style) and the
+ * mark colour already set as ctx stroke and fill.
+ */
+const TERRAIN_PATTERNS = {
+  waves(ctx, { px, py, hash }) {
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const yy = py + 7 + i * 9 + (hash % 3),
+        xx = px + 4 + ((hash >>> (i * 4)) % 8);
+      ctx.moveTo(xx, yy);
+      ctx.quadraticCurveTo(xx + 4, yy - 4, xx + 8, yy);
+      ctx.quadraticCurveTo(xx + 12, yy + 4, xx + 16, yy);
+    }
+    ctx.stroke();
+  },
+  cracks(ctx, { px, py, rand, print }) {
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    {
+      const a = px + 6 + (rand(0) % 10),
+        b = px + 14 + (rand(1) % 12);
+      ctx.moveTo(a, py + 3);
+      ctx.lineTo(a + 5, py + 14);
+      ctx.lineTo(a + 1, py + 22);
+      ctx.moveTo(a + 5, py + 14);
+      ctx.lineTo(b, py + 19);
+      ctx.lineTo(b + 3, py + 29);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = print ? "#000" : "#fff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px + 4, py + CELL - 6);
+    ctx.lineTo(px + 10, py + CELL - 12);
+    ctx.stroke();
+  },
+  dots(ctx, { px, py, hash }) {
+    for (let i = 0; i < 7; i++)
+      dot(ctx, px + 4 + ((hash >>> (i * 3)) % 24), py + 4 + ((hash >>> (i * 4 + 2)) % 24), 1.1);
+  },
+  tufts(ctx, { px, py, hash }) {
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const cx = px + 6 + ((hash >>> (i * 5)) % 20),
+        cy = py + 9 + ((hash >>> (i * 6 + 1)) % 17);
+      ctx.moveTo(cx - 3, cy - 5);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + 3, cy - 5);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy - 6);
+    }
+    ctx.stroke();
+  },
+  shrooms(ctx, { px, py, hash }) {
+    for (let i = 0; i < 2; i++) {
+      const cx = px + 8 + ((hash >>> (i * 5)) % 16),
+        cy = py + 12 + ((hash >>> (i * 7)) % 12),
+        r = 4 + i;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(cx - 1, cy, 2, r);
+    }
+  },
+  roots(ctx, { px, py, rand }) {
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px, py + 6 + (rand(0) % 8));
+    ctx.bezierCurveTo(
+      px + 10,
+      py + 2 + (rand(1) % 20),
+      px + 20,
+      py + 12 + (rand(2) % 14),
+      px + CELL,
+      py + 10 + (rand(3) % 14),
+    );
+    ctx.moveTo(px + 6 + (rand(4) % 10), py + CELL);
+    ctx.quadraticCurveTo(px + 14, py + 18, px + 10 + (rand(5) % 14), py + 12);
+    ctx.stroke();
+  },
+  web(ctx, { px, py, rand }) {
+    const cx = px + 10 + (rand(0) % 12),
+      cy = py + 10 + (rand(1) % 12);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    const pts = [
+      [px, py],
+      [px + CELL / 2, py],
+      [px + CELL, py],
+      [px + CELL, py + CELL / 2],
+      [px + CELL, py + CELL],
+      [px + CELL / 2, py + CELL],
+      [px, py + CELL],
+      [px, py + CELL / 2],
+    ];
+    for (const [a, b] of pts) {
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(a, b);
+    }
+    for (const k of [0.35, 0.7]) {
+      pts.forEach(([a, b], i) => {
+        const X = cx + (a - cx) * k,
+          Y = cy + (b - cy) * k;
+        i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+      });
+      ctx.closePath();
+    }
+    ctx.stroke();
+  },
+  shards(ctx, { px, py, hash, print }) {
+    for (let i = 0; i < 2; i++) {
+      const cx = px + 9 + ((hash >>> (i * 5)) % 14),
+        cy = py + 20 + ((hash >>> (i * 6)) % 8),
+        hh = 10 + ((hash >>> (i * 3)) % 6);
+      ctx.beginPath();
+      ctx.moveTo(cx - 4, cy);
+      ctx.lineTo(cx, cy - hh);
+      ctx.lineTo(cx + 4, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = print ? "#000" : "rgba(255,255,255,.8)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh);
+      ctx.lineTo(cx, cy);
+      ctx.stroke();
+    }
+  },
+  reeds(ctx, { px, py, hash, rand }) {
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const cx = px + 6 + ((hash >>> (i * 5)) % 20),
+        cy = py + 12 + ((hash >>> (i * 6)) % 14);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx - 1, cy - 8);
+      ctx.moveTo(cx + 3, cy);
+      ctx.lineTo(cx + 4, cy - 6);
+    }
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(px + 8 + (rand(6) % 16), py + 24 + (rand(7) % 4), 2, 0, 7);
+    ctx.stroke();
+  },
+  bubbles(ctx, { px, py, hash }) {
+    ctx.lineWidth = 1.3;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.arc(
+        px + 6 + ((hash >>> (i * 5)) % 20),
+        py + 6 + ((hash >>> (i * 6 + 2)) % 20),
+        1.8 + ((hash >>> i) % 3),
+        0,
+        7,
+      );
+      ctx.stroke();
+    }
+  },
+  flames(ctx, { px, py, hash }) {
+    for (let i = 0; i < 2; i++) {
+      const cx = px + 9 + ((hash >>> (i * 5)) % 14),
+        cy = py + 14 + ((hash >>> (i * 6)) % 12);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 8);
+      ctx.quadraticCurveTo(cx + 6, cy, cx, cy + 4);
+      ctx.quadraticCurveTo(cx - 6, cy, cx, cy - 8);
+      ctx.fill();
+    }
+  },
+  swirl(ctx, { px, py, hash }) {
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 2; i++) {
+      const cx = px + 9 + ((hash >>> (i * 5)) % 14),
+        cy = py + 9 + ((hash >>> (i * 6)) % 14);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5, 0, 4.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2, 3, 6.5);
+      ctx.stroke();
+    }
+  },
+  bones(ctx, { px, py, hash, print, ink }) {
+    for (let i = 0; i < 2; i++) {
+      const cx = px + 9 + ((hash >>> (i * 5)) % 14),
+        cy = py + 9 + ((hash >>> (i * 6)) % 14),
+        a = ((hash >>> (i * 2)) % 4) * 0.8,
+        dx = Math.cos(a) * 6,
+        dy = Math.sin(a) * 6;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(cx - dx, cy - dy);
+      ctx.lineTo(cx + dx, cy + dy);
+      ctx.stroke();
+      ctx.strokeStyle = print ? "#fff" : "#f3efe6";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = print ? "#fff" : "#f3efe6";
+      for (const s of [-1, 1]) {
+        dot(ctx, cx + s * dx, cy + s * dy, 2.4);
+      }
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 0.8;
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(cx + s * dx, cy + s * dy, 2.4, 0, 7);
+        ctx.stroke();
+      }
+    }
+  },
+  planks(ctx, { px, py, hash }) {
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 1; i < 4; i++) {
+      ctx.moveTo(px, py + i * 8);
+      ctx.lineTo(px + CELL, py + i * 8);
+    }
+    for (let i = 0; i < 4; i++) {
+      const xx = px + ((i % 2 ? 20 : 8) + ((hash >>> (i * 3)) % 4));
+      ctx.moveTo(xx, py + i * 8);
+      ctx.lineTo(xx, py + i * 8 + 8);
+    }
+    ctx.stroke();
+  },
+  tiles(ctx, { px, py, print }) {
+    ctx.fillStyle = print ? "rgba(0,0,0,.08)" : "rgba(0,0,0,.06)";
+    ctx.fillRect(px, py, CELL / 2, CELL / 2);
+    ctx.fillRect(px + CELL / 2, py + CELL / 2, CELL / 2, CELL / 2);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px + CELL / 2, py);
+    ctx.lineTo(px + CELL / 2, py + CELL);
+    ctx.moveTo(px, py + CELL / 2);
+    ctx.lineTo(px + CELL, py + CELL / 2);
+    ctx.stroke();
+  },
+  carpet(ctx, { px, py }) {
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px + 3.5, py + 3.5, CELL - 7, CELL - 7);
+  },
+  ripples(ctx, { px, py, hash }) {
+    ctx.lineWidth = 1.1;
+    for (let i = 0; i < 2; i++) {
+      const cx = px + 8 + ((hash >>> (i * 5)) % 16),
+        cy = py + 9 + ((hash >>> (i * 6)) % 14);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 6, 2.5, 0, 0, 7);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 0.5;
+    for (let i = 0; i < 3; i++)
+      dot(ctx, px + 4 + ((hash >>> (i * 4 + 1)) % 24), py + 4 + ((hash >>> (i * 3 + 2)) % 24), 1.4);
+    ctx.globalAlpha = 1;
+  },
+  streaks(ctx, { px, py, hash }) {
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const yy = py + 6 + i * 9 + ((hash >>> (i * 3)) % 4),
+        xx = px + 2 + ((hash >>> (i * 5)) % 8);
+      ctx.moveTo(xx, yy);
+      ctx.lineTo(xx + 14, yy);
+      ctx.moveTo(xx + 10, yy - 3);
+      ctx.lineTo(xx + 14, yy);
+      ctx.lineTo(xx + 10, yy + 3);
+    }
+    ctx.stroke();
+  },
+  blobs(ctx, { px, py, hash }) {
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(
+        px + 6 + ((hash >>> (i * 5)) % 20),
+        py + 6 + ((hash >>> (i * 6 + 1)) % 20),
+        2.5 + ((hash >>> i) % 3),
+        1.6 + ((hash >>> (i + 2)) % 2),
+        ((hash >>> i) % 3) * 0.6,
+        0,
+        7,
+      );
+      ctx.fill();
+    }
+  },
+  glowcracks(ctx, { px, py, rand }) {
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    {
+      const a = px + 4 + (rand(0) % 8),
+        b = py + 4 + (rand(1) % 8);
+      ctx.moveTo(a, b);
+      ctx.lineTo(a + 9, b + 7);
+      ctx.lineTo(a + 8, b + 16);
+      ctx.lineTo(px + CELL - 3, py + CELL - 4 - (rand(2) % 8));
+      ctx.moveTo(a + 9, b + 7);
+      ctx.lineTo(px + CELL - 4, b + 2);
+    }
+    ctx.stroke();
+  },
+  embers(ctx, { px, py, hash, rand, print }) {
+    for (let i = 0; i < 6; i++)
+      dot(ctx, px + 4 + ((hash >>> (i * 3)) % 24), py + 4 + ((hash >>> (i * 4 + 2)) % 24), 1.2);
+    ctx.fillStyle = print ? "#000" : "#ff8a3d";
+    dot(ctx, px + 8 + (rand(5) % 16), py + 8 + (rand(6) % 16), 1.6);
+  },
+  sheen(ctx, { px, py, hash, print, ink }) {
+    ctx.lineWidth = 1.3;
+    for (let i = 0; i < 2; i++) {
+      const cx = px + 10 + ((hash >>> (i * 5)) % 12),
+        cy = py + 10 + ((hash >>> (i * 6)) % 12);
+      ctx.strokeStyle = i && !print ? "#c58ad9" : ink;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 6, 3.6, 5.8);
+      ctx.stroke();
+    }
+  },
+  rings(ctx, { px, py, rand }) {
+    ctx.lineWidth = 1.2;
+    {
+      const cx = px + CELL / 2 + (rand(0) % 6) - 3,
+        cy = py + CELL / 2 + (rand(1) % 6) - 3;
+      for (const r of [3, 7, 11]) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0.4, 5.6);
+        ctx.stroke();
+      }
+    }
+  },
+  thorns(ctx, { px, py, hash }) {
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let i = 0; i < 2; i++) {
+      const yy = py + 9 + i * 13 + ((hash >>> (i * 4)) % 4);
+      let xx = px + 2;
+      ctx.moveTo(xx, yy);
+      while (xx < px + CELL - 4) {
+        ctx.lineTo(xx + 4, yy - 3);
+        ctx.lineTo(xx + 8, yy + 1);
+        xx += 8;
+      }
+      for (let k = 0; k < 3; k++) {
+        const tx = px + 6 + k * 9 + ((hash >>> k) % 3);
+        ctx.moveTo(tx, yy - 2);
+        ctx.lineTo(tx + 1, yy - 6);
+        ctx.moveTo(tx + 2, yy);
+        ctx.lineTo(tx + 4, yy + 4);
+      }
+    }
+    ctx.stroke();
+  },
+  clumps(ctx, { px, py, hash }) {
+    for (let i = 0; i < 4; i++) {
+      const cx = px + 6 + ((hash >>> (i * 5)) % 20),
+        cy = py + 6 + ((hash >>> (i * 6 + 1)) % 20);
+      dot(ctx, cx, cy, 2.6);
+      dot(ctx, cx + 2.5, cy + 1, 2);
+    }
+  },
+  cobbles(ctx, { px, py }) {
+    ctx.lineWidth = 1;
+    [
+      [2, 2, 13, 9],
+      [17, 2, 13, 10],
+      [2, 13, 9, 9],
+      [13, 14, 17, 8],
+      [2, 24, 14, 6],
+      [18, 24, 12, 6],
+    ].forEach(([x, y, width, height]) => {
+      ctx.beginPath();
+      ctx.roundRect(px + x + 0.5, py + y + 0.5, width - 1, height - 1, 3);
+      ctx.stroke();
+    });
+  },
+  grate(ctx, { px, py }) {
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 6; i < CELL; i += 6.5) {
+      ctx.moveTo(px + i, py + 2);
+      ctx.lineTo(px + i, py + CELL - 2);
+      ctx.moveTo(px + 2, py + i);
+      ctx.lineTo(px + CELL - 2, py + i);
+    }
+    ctx.stroke();
+  },
+  rune(ctx, { px, py, hash }) {
+    {
+      const cx = px + CELL / 2,
+        cy = py + CELL / 2;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10, 0, 7);
+      ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const a = -Math.PI / 2 + i * 2.094 + ((hash % 2) * Math.PI) / 3;
+        ctx.lineTo(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      dot(ctx, cx, cy, 1.6);
+    }
+  },
+};
+
+/** Rock, floor, water, lava, pit and rubble take their colours from the map style. */
+const BUILT_IN_DECORATIONS = {
+  [WATER](ctx, style, px, py, hash) {
+    ctx.strokeStyle = style.wave;
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    for (let i = 0; i < 2; i++) {
+      const y = py + 10 + i * 12 + (hash % 3);
+      const x = px + 5 + ((hash >>> 3) % 6);
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 4, y - 4, x + 8, y);
+      ctx.quadraticCurveTo(x + 12, y + 4, x + 16, y);
+    }
+    ctx.stroke();
+  },
+  [LAVA](ctx, style, px, py, hash) {
+    ctx.fillStyle = style.lava2;
+    for (let i = 0; i < 3; i++) {
+      dot(
+        ctx,
+        px + 6 + ((hash >>> (i * 5)) % 20),
+        py + 6 + ((hash >>> (i * 7)) % 20),
+        2 + ((hash >>> (i * 4)) % 3),
+      );
+    }
+  },
+  [PIT](ctx, style, px, py) {
+    ctx.fillStyle = style.pit;
+    ctx.fillRect(px + 3, py + 3, CELL - 6, CELL - 6);
+  },
+  [RUBBLE](ctx, style, px, py, hash) {
+    ctx.fillStyle = style.ink;
+    for (let i = 0; i < 5; i++) {
+      dot(
+        ctx,
+        px + 5 + ((hash >>> (i * 3)) % 22),
+        py + 5 + ((hash >>> (i * 4 + 1)) % 22),
+        1.4 + ((hash >>> i) & 1),
+      );
+    }
+  },
+};
+
+/** Draws one open square of terrain at grid position (x, y). */
+export function drawTerrainCell(ctx, style, x, y, terrain) {
+  const px = x * CELL;
+  const py = y * CELL;
+  const hash = cellHash(x + 7, y + 3);
+  const info = TERRAINS[terrain] || TERRAINS[FLOOR];
+  const print = style === MAP_STYLES[PRINT_STYLE] ? 1 : 0;
+  const rand = (i) => (hash >>> (i * 3)) % 20;
+
+  if (info.fill) ctx.fillStyle = info.fill[print];
+  else if (terrain === WATER) ctx.fillStyle = style.water;
+  else if (terrain === LAVA) ctx.fillStyle = style.lava;
+  else ctx.fillStyle = style.floor;
+  ctx.fillRect(px, py, CELL, CELL);
+
+  let ink = info.marks ? info.marks[print] : style.ink;
+  // Dark marks would vanish on dark floors, so lighten them.
+  if (style.dark && !info.fill && /^rgba\(0,0,0/.test(ink)) ink = "rgba(255,255,255,.3)";
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = "round";
+  if (terrain > RUBBLE) TERRAIN_PATTERNS[info.pattern]?.(ctx, { px, py, hash, rand, print, ink });
+  ctx.lineCap = "butt";
+  if (terrain <= RUBBLE) BUILT_IN_DECORATIONS[terrain]?.(ctx, style, px, py, hash);
+}

@@ -1,0 +1,19 @@
+{
+  "name": "dungeon-map-maker",
+  "private": true,
+  "description": "Grid-based D&D battle map editor that can build maps from WoW dungeon screenshots.",
+  "type": "module",
+  "scripts": {
+    "dev": "serve -l 5173 .",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.13.0",
+    "eslint": "^9.13.0",
+    "globals": "^15.11.0",
+    "prettier": "3.3.3",
+    "serve": "^14.2.4"
+  }
+}

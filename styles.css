@@ -1,0 +1,508 @@
+/*
+ * Dungeon Map Maker styles.
+ * Voice: a DM's workbench, quiet chrome around a loud map.
+ * Idea: the blue graph-paper dungeon maps from old printed modules.
+ * Colour and type: module blue #2f6db5, deep #0f3566, white paper, yellow #ffd23f for the active tool;
+ * IM Fell English SC for headings, Spline Sans for everything else.
+ * Layout: tool rail left, map centre, settings column right; stacks below 760px.
+ */
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #0d1522);
+  --ink: light-dark(#0f1d33, #e6edf7);
+  --muted: light-dark(#55627a, #93a3bd);
+  --line: light-dark(#d6dde8, #22314a);
+  --blue: light-dark(#2f6db5, #6aa6ef);
+  --deep: #0f3566;
+  --highlight: #ffd23f;
+  --highlight-ink: #1a1400;
+  --font: "Spline Sans", system-ui, sans-serif;
+  --display-font: "IM Fell English SC", serif;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 var(--font);
+  overflow-x: clip;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- controls ---------- */
+
+button,
+.button {
+  font: 500 14px/1 var(--font);
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.primary {
+  background: var(--highlight) !important;
+  color: var(--highlight-ink) !important;
+  border-color: var(--highlight) !important;
+}
+button:focus-visible,
+.button:focus-within,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--highlight);
+  outline-offset: 1px;
+}
+input[type="number"],
+select,
+textarea,
+.dialog input {
+  font: 16px var(--font);
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  min-height: 40px;
+}
+input[type="number"] {
+  width: 76px;
+}
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--blue);
+  min-height: 32px;
+}
+textarea {
+  width: 100%;
+  resize: vertical;
+}
+label {
+  font-size: 14px;
+}
+
+/* ---------- header ---------- */
+
+.app-header {
+  background: var(--deep);
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+}
+h1 {
+  font: 400 26px/1.05 var(--display-font);
+  margin: 0;
+  white-space: nowrap;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1 1 320px;
+}
+#map-title {
+  flex: 1;
+  max-width: 320px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font: 16px var(--font);
+  padding: 8px 10px;
+  border-radius: 6px;
+  min-height: 40px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.app-header button,
+.app-header .button {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #fff;
+}
+
+/* ---------- layout ---------- */
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 300px;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  min-height: 0;
+}
+.tools button {
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  flex: none;
+}
+.tools svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tools button.active {
+  background: var(--highlight);
+  color: var(--highlight-ink);
+  border-color: var(--highlight);
+}
+
+.stage {
+  position: relative;
+  background: #24548c;
+  overflow: hidden;
+}
+#map-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  display: block;
+}
+.stage.grab #map-canvas {
+  cursor: grab;
+}
+.status {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  background: rgba(10, 25, 50, 0.8);
+  color: #fff;
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  max-width: calc(100% - 180px);
+}
+.zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: flex;
+  gap: 4px;
+}
+.zoom button {
+  background: rgba(10, 25, 50, 0.8);
+  color: #fff;
+  border-color: transparent;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* ---------- side panel ---------- */
+
+.panel {
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+  padding: 4px 16px 24px;
+  min-height: 0;
+}
+.panel section {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.panel section:last-child {
+  border: 0;
+}
+h2 {
+  font: 700 14px/1.2 var(--font);
+  margin: 0 0 10px;
+}
+h2.subheading {
+  margin-top: 14px;
+}
+.hint {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+.row.end {
+  justify-content: flex-end;
+}
+.button.wide {
+  width: 100%;
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+  min-height: 44px;
+}
+.full-width {
+  width: 100%;
+  margin-top: 8px;
+}
+.slider {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 14px;
+  min-height: 32px;
+}
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+
+.segmented {
+  display: flex;
+}
+.segmented button {
+  border-radius: 0;
+  min-width: 44px;
+  margin-left: -1px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.segmented button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.segmented button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.segmented button.active {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+
+/* swatch grids for terrain, objects and map styles */
+.palette {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
+  gap: 6px;
+}
+.palette button {
+  flex-direction: column;
+  height: auto;
+  padding: 6px 2px;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+}
+.palette canvas {
+  width: 36px;
+  height: 36px;
+  border-radius: 3px;
+}
+.palette button.active {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.palette.styles {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
+.palette.styles canvas {
+  width: 72px;
+  height: 44px;
+}
+.group-label {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.group-label:first-child {
+  margin-top: 0;
+}
+
+.colour-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+#pick-colour.active {
+  background: var(--highlight);
+  color: var(--highlight-ink);
+  border-color: var(--highlight);
+}
+
+.key-row {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 8px;
+  margin-top: 8px;
+  align-items: start;
+}
+.room-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--deep);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* ---------- dialog and toast ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 12, 25, 0.55);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 10;
+}
+.dialog {
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 18px;
+  width: min(560px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+}
+.dialog h3 {
+  margin: 0 0 10px;
+  font: 400 24px/1.1 var(--display-font);
+}
+.dialog input,
+.dialog textarea {
+  width: 100%;
+}
+.dialog img {
+  max-width: 100%;
+  display: block;
+  border: 1px solid var(--line);
+  margin: 8px 0;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translate(-50%, 20px);
+  opacity: 0;
+  background: var(--deep);
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  transition: 0.2s;
+  pointer-events: none;
+  z-index: 20;
+  font-size: 14px;
+  max-width: 90vw;
+}
+.toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    transition: none;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 760px) {
+  html,
+  body {
+    height: auto;
+  }
+  body {
+    display: block;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  .tools {
+    flex-direction: row;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .stage {
+    height: 62vh;
+    min-height: 320px;
+  }
+  .panel {
+    border-left: 0;
+  }
+  h1 {
+    font-size: 22px;
+  }
+}

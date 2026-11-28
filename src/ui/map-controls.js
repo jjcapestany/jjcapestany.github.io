@@ -1,0 +1,97 @@
+/** Header and map-level controls: title, undo/redo, new map, resize, Tidy edges. */
+import { MAP_SIZE, MAX_TITLE_LENGTH } from "../constants.js";
+import { editor } from "../app/state.js";
+import { emit } from "../app/events.js";
+import { recordUndo, dropLastUndo, snapshot, undo, redo, canUndo, canRedo } from "../app/history.js";
+import { createBlankMap, resizeMap } from "../map/model.js";
+import { clamp } from "../map/grid.js";
+import { tidyEdges } from "../map/tidy.js";
+import { styleOf } from "../render/map-renderer.js";
+import { byId, showToast } from "./dom.js";
+import { fitView } from "./canvas-view.js";
+import { finishAutoBuild } from "./autobuild-panel.js";
+
+const NEW_MAP_SIZE = { width: 40, height: 30 };
+
+export function undoEdit() {
+  finishAutoBuild();
+  undo();
+}
+
+export function redoEdit() {
+  finishAutoBuild();
+  redo();
+}
+
+/** Brings the header and map size fields in line with the current map. */
+export function syncMapControls() {
+  const title = byId("map-title");
+  if (document.activeElement !== title) title.value = editor.map.title;
+  byId("map-width").value = editor.map.w;
+  byId("map-height").value = editor.map.h;
+  byId("stage").style.background = styleOf(editor.map).out;
+}
+
+export function syncUndoButtons() {
+  byId("undo").disabled = !canUndo();
+  byId("redo").disabled = !canRedo();
+}
+
+function resize() {
+  finishAutoBuild();
+  const clampSize = (input) => clamp(Number(input.value) | 0, MAP_SIZE.editorMin, MAP_SIZE.editorMax);
+  const width = clampSize(byId("map-width"));
+  const height = clampSize(byId("map-height"));
+  if (width === editor.map.w && height === editor.map.h) return;
+  recordUndo();
+  editor.map = resizeMap(editor.map, width, height);
+  emit("map");
+  fitView();
+}
+
+function newMap() {
+  finishAutoBuild();
+  recordUndo();
+  editor.map = createBlankMap(NEW_MAP_SIZE.width, NEW_MAP_SIZE.height);
+  emit("map");
+  fitView();
+  showToast("Blank map. Undo brings the old one back.");
+}
+
+function tidy() {
+  finishAutoBuild();
+  const before = snapshot();
+  recordUndo(before);
+  const changed = tidyEdges(editor.map);
+  if (!changed) {
+    dropLastUndo(before);
+    showToast("Edges already look tidy");
+    return;
+  }
+  emit("map");
+  showToast(`Tidied ${changed} square${changed > 1 ? "s" : ""}. Undo puts them back.`);
+}
+
+/** `saveSoon` autosaves without a full redraw while the user types the title. */
+export function initMapControls(saveSoon) {
+  byId("undo").onclick = undoEdit;
+  byId("redo").onclick = redoEdit;
+  byId("new-map").onclick = newMap;
+  byId("resize-map").onclick = resize;
+  byId("tidy-edges").onclick = tidy;
+
+  // One undo step per title edit: snapshot on focus, record it once the change is committed.
+  const title = byId("map-title");
+  let before = null;
+  title.onfocus = () => {
+    before = snapshot();
+  };
+  title.oninput = () => {
+    editor.map.title = title.value.slice(0, MAX_TITLE_LENGTH);
+    saveSoon();
+  };
+  title.onchange = () => {
+    if (before) recordUndo(before);
+    before = null;
+  };
+}
