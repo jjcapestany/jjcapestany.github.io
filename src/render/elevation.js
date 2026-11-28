@@ -3,14 +3,13 @@
  *  - higher ground is shaded lighter, lower ground darker,
  *  - a cliff line runs wherever two open squares differ in height, with ticks on the low side
  *    (longer ticks for bigger drops),
- *  - stairs and ramps remove the cliff line across their walking direction, marking a way up,
- *  - each raised or sunken area gets a height label such as "+10 ft".
+ *  - stairs and ramps remove the cliff line across their walking direction, marking a way up.
+ * Heights are not written on the map; the editor's status bar shows them.
  */
-import { CELL, FONT } from "../constants.js";
+import { CELL } from "../constants.js";
 import { CLIMBING_OBJECTS } from "../data/objects.js";
-import { cellKey, parseCellKey, inBounds, isOpen, elevationAt, formatElevation } from "../map/model.js";
+import { cellKey, parseCellKey, inBounds, isOpen, elevationAt } from "../map/model.js";
 import { walkAxis } from "../map/editing.js";
-import { connectedRegions } from "../map/grid.js";
 
 const SHADE_PER_LEVEL = { raised: 0.1, sunken: 0.12 };
 const MAX_SHADE = 0.3;
@@ -112,46 +111,6 @@ export function drawCliffs(ctx, map, style) {
     }
   }
   ctx.stroke();
-}
-
-/**
- * Where to put a region's height label, in map pixels: the region's centre when that point lies on a
- * free square of the region, otherwise the centre of the nearest free square.
- */
-function labelPosition(map, cells) {
-  const points = cells.map((i) => [i % map.w, (i / map.w) | 0]);
-  const centreX = points.reduce((sum, [x]) => sum + x, 0) / points.length + 0.5;
-  const centreY = points.reduce((sum, [, y]) => sum + y, 0) / points.length + 0.5;
-  const isFree = ([x, y]) => !map.obj[cellKey(x, y)];
-  const underCentre = [Math.floor(centreX), Math.floor(centreY)];
-  const inRegion = points.some(([x, y]) => x === underCentre[0] && y === underCentre[1]);
-  if (inRegion && isFree(underCentre)) return [centreX * CELL, centreY * CELL];
-
-  const distance = ([x, y]) => Math.hypot(x + 0.5 - centreX, y + 0.5 - centreY);
-  const byDistance = points.sort((a, b) => distance(a) - distance(b));
-  const [x, y] = byDistance.find(isFree) || byDistance[0];
-  return [(x + 0.5) * CELL, (y + 0.5) * CELL];
-}
-
-/** "+10 ft" style labels, one per connected raised or sunken area. */
-export function drawHeightLabels(ctx, map, style) {
-  const levels = new Set(map.elev.filter((level, i) => level && map.cells[i]));
-  ctx.font = `600 12px ${FONT}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.lineJoin = "round";
-  for (const level of levels) {
-    const regions = connectedRegions(map.w, map.h, (i) => map.cells[i] && map.elev[i] === level);
-    for (const { cells } of regions) {
-      const [x, y] = labelPosition(map, cells);
-      const text = formatElevation(map, level);
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = style.floor;
-      ctx.fillStyle = style.ink;
-      ctx.strokeText(text, x, y);
-      ctx.fillText(text, x, y);
-    }
-  }
 }
 
 /**

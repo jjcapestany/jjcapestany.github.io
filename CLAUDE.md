@@ -27,7 +27,8 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - Elevation tool (V): paint with the brush, or fill the connected area at the clicked square's height.
 - Drawing (`src/render/elevation.js`): raised squares shaded lighter, sunken darker (barely visible on white
   floors, by design the cliffs carry it); cliff lines between open squares of different height with ticks on the low
-  side (longer for bigger drops); "+10 ft" labels centred on each raised/sunken area.
+  side (longer for bigger drops). No height numbers on the map (the user doesn't want them); the editor
+  status bar shows a square's height.
 - Stairs and Ramp (`CLIMBING_OBJECTS`) remove the cliff line across their walking direction. They face the one axis
   where the height changes next to them (else the corridor rule); clicking turns them. Ramp chevrons point uphill.
 - The user exports to D&D Beyond's VTT, so elevation must read from the PNG alone.
