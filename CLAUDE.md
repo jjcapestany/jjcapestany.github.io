@@ -27,9 +27,9 @@ It was first built in a Claude chat and published as a claude.ai artifact; this 
 - `drawMap` → rock, hatch, terrain, floor grid (clipped), walls, objects, labels. `render()` adds the live overlay.
 - State `S = {title,w,h,style,cells[],obj{"x,y":{t,r|n|text}},notes{n:text}}`; `push()` snapshots for undo.
 - `clean()` sanitises any loaded JSON (treat loaded data as untrusted).
-- Export/save use the claude.ai artifact `downloads` capability (`claude.use('downloads')`). **Outside claude.ai
-  that is unavailable**, so it falls back to a dialog (image to right-click save / JSON to copy).
-  Easy local improvement: when `dl` is null, download with a Blob URL + `<a download>`.
+- Export/save (`offer()`) use the claude.ai artifact `downloads` capability (`claude.use('downloads')`) when present.
+  Outside claude.ai (`dl` is null) they download directly via a Blob URL + `<a download>`; the old dialogs
+  (image to right-click save / JSON to copy) remain only as a last-resort fallback.
 
 ## Auto-build algorithm (`A` object, `startAuto/rebuild/classify/classifyParch`)
 Modes: **WoW map** (`parch`, auto-selected when the image median looks like parchment), Brightness (Otsu
@@ -55,4 +55,4 @@ Score on the test case: **95.5% cell agreement** (old brightness method: 37.7%);
 ## Ideas not done yet
 - Auto-pick a matching map style when building from a screenshot.
 - More objects (portals, braziers, crates, trees).
-- Local file download fallback (see above); mapping tinted floors (blue/green highlights) to terrain.
+- Mapping tinted floors (blue/green highlights) to terrain.

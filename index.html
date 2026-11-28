@@ -475,6 +475,8 @@ function textDlg(c){const k=c.x+','+c.y,ex=S.obj[k]&&S.obj[k].t==='text'?S.obj[k
 const fname=()=>(S.title.replace(/[^\w\- ]+/g,'').trim()||'dungeon').slice(0,60);
 async function offer(name,data,isPng){
  if(dl){try{await dl.save({filename:name,data});toast('Saved '+name);return}catch(err){const c=err&&err.code;if(c==='declined'){toast('Save cancelled');return}if(c==='rate_limited'){toast('A save is already waiting. Try again in a moment.');return}}}
+ try{const blob=data instanceof Blob?data:new Blob([data],{type:'application/json'}),u=URL.createObjectURL(blob),a=el('a',{href:u,download:name});
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);toast('Saved '+name);return}catch(e){}
  if(isPng){const url=URL.createObjectURL(data);openDlg(d=>d.append(el('h3',{textContent:'Your map'}),el('p',{className:'hint',textContent:'Right-click or long-press the image to save it.'}),el('img',{src:url,alt:'Exported map'}),el('div',{className:'row end'},[el('button',{textContent:'Close',onclick:closeDlg})])))}
  else openDlg(d=>{const ta=el('textarea',{rows:8,value:data,readOnly:true});d.append(el('h3',{textContent:'Map file'}),el('p',{className:'hint',textContent:'Copy this text into a .json file to keep your map. Open loads it back.'}),ta,el('div',{className:'row end'},[el('button',{textContent:'Copy',onclick:async()=>{try{await navigator.clipboard.writeText(data);toast('Copied')}catch(e){ta.select();toast('Press Ctrl+C to copy')}}}),el('button',{textContent:'Close',onclick:closeDlg})]))})}
 $('save').onclick=()=>offer(fname()+'.json',snap(),false);
