@@ -230,25 +230,19 @@ const OBJECT_PAINTERS = {
     ctx.fillRect(...r);
     ctx.strokeRect(...r);
   },
-  ramp(ctx, { style, cx, cy, vertical, print, uphill }) {
-    // A wedge pointing uphill along the walking direction (horizontal when `vertical`).
+  ramp(ctx, { style, px, py, cx, cy, vertical, uphill }) {
+    // Same frame as stairs, with a solid triangle pointing uphill along the walking direction
+    // (horizontal when `vertical`).
+    ctx.strokeRect(px + 3, py + 3, CELL - 6, CELL - 6);
     const point = (along, across) =>
       vertical ? [cx + along * uphill, cy + across] : [cx + across, cy + along * uphill];
-    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(...point(-12, -11));
-    ctx.lineTo(...point(12, 0));
-    ctx.lineTo(...point(-12, 11));
+    ctx.moveTo(...point(-6, -7));
+    ctx.lineTo(...point(7, 0));
+    ctx.lineTo(...point(-6, 7));
     ctx.closePath();
     ctx.fillStyle = style.ink;
-    ctx.globalAlpha = print ? 0.12 : 0.18;
     ctx.fill();
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = style.ink;
-    ctx.lineWidth = 1.8;
-    ctx.lineJoin = "round";
-    ctx.stroke();
-    ctx.restore();
   },
   lever(ctx, { style, cx, cy }) {
     ctx.fillStyle = style.ink;
