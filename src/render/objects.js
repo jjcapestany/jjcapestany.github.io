@@ -230,25 +230,23 @@ const OBJECT_PAINTERS = {
     ctx.fillRect(...r);
     ctx.strokeRect(...r);
   },
-  ramp(ctx, { style, px, py, cx, cy, vertical, print, uphill }) {
-    // Walked across the treads: horizontally when `vertical`. Chevrons point uphill.
+  ramp(ctx, { style, cx, cy, vertical, print, uphill }) {
+    // A wedge pointing uphill along the walking direction (horizontal when `vertical`).
+    const point = (along, across) =>
+      vertical ? [cx + along * uphill, cy + across] : [cx + across, cy + along * uphill];
     ctx.save();
-    ctx.fillStyle = print ? "rgba(0,0,0,.08)" : "rgba(0,0,0,.12)";
-    ctx.fillRect(px + 3, py + 3, CELL - 6, CELL - 6);
-    ctx.strokeStyle = style.ink;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(px + 3, py + 3, CELL - 6, CELL - 6);
-    ctx.lineWidth = 2;
-    ctx.lineJoin = "round";
     ctx.beginPath();
-    for (const offset of [-7, 0, 7]) {
-      const along = offset - 2.5 * uphill;
-      const tip = offset + 2.5 * uphill;
-      const point = (a, b) => (vertical ? [cx + a, cy + b] : [cx + b, cy + a]);
-      ctx.moveTo(...point(along, -6));
-      ctx.lineTo(...point(tip, 0));
-      ctx.lineTo(...point(along, 6));
-    }
+    ctx.moveTo(...point(-12, -11));
+    ctx.lineTo(...point(12, 0));
+    ctx.lineTo(...point(-12, 11));
+    ctx.closePath();
+    ctx.fillStyle = style.ink;
+    ctx.globalAlpha = print ? 0.12 : 0.18;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = style.ink;
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = "round";
     ctx.stroke();
     ctx.restore();
   },

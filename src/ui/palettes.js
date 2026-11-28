@@ -96,7 +96,7 @@ function renderObjectPalette(style) {
     drawSwatch(swatch, (ctx) => {
       ctx.fillStyle = style.floor;
       ctx.fillRect(0, 0, CELL, CELL);
-      drawObject(ctx, style, { t: type }, 0, 0, false);
+      drawObject(ctx, style, { t: type }, 0, 0, false, -1); // ramps point up in the preview
     });
   }
 }
