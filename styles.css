@@ -1,24 +1,18 @@
-/*
- * Dungeon Map Maker styles.
- * Voice: a DM's workbench, quiet chrome around a loud map.
- * Idea: the blue graph-paper dungeon maps from old printed modules.
- * Colour and type: module blue #2f6db5, deep #0f3566, white paper, yellow #ffd23f for the active tool;
- * IM Fell English SC for headings, Spline Sans for everything else.
- * Layout: tool rail left, map centre, settings column right; stacks below 760px.
- */
+/* Dungeon Map Maker. Tool rail left, map in the middle, settings on the right; stacks under 760px. */
 
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #0d1522);
-  --ink: light-dark(#0f1d33, #e6edf7);
-  --muted: light-dark(#55627a, #93a3bd);
-  --line: light-dark(#d6dde8, #22314a);
-  --blue: light-dark(#2f6db5, #6aa6ef);
-  --deep: #0f3566;
-  --highlight: #ffd23f;
-  --highlight-ink: #1a1400;
-  --font: "Spline Sans", system-ui, sans-serif;
-  --display-font: "IM Fell English SC", serif;
+  --bg: light-dark(#f4f3ef, #1f1f1d);
+  --chrome: light-dark(#e6e4de, #2a2a27);
+  --field: light-dark(#fff, #161615);
+  --ink: light-dark(#1d1c1a, #e6e4dc);
+  --muted: light-dark(#6b685f, #9a978d);
+  --line: light-dark(#c4c1b8, #44433e);
+  --pressed: light-dark(#cfccc4, #3c3b37);
+  --accent: light-dark(#9e2f25, #e0786d);
+  --backdrop: light-dark(#5b5a56, #121211);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -42,22 +36,22 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 15px/1.45 var(--font);
+  font: 13px/1.4 var(--font);
   overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
 
-/* ---------- controls ---------- */
+/* controls */
 
 button,
 .button {
-  font: 500 14px/1 var(--font);
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 6px;
+  font: 13px/1 var(--font);
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 3px;
   border: 1px solid var(--line);
-  background: var(--bg);
+  background: var(--chrome);
   color: var(--ink);
   cursor: pointer;
   display: inline-flex;
@@ -65,103 +59,109 @@ button,
   justify-content: center;
   gap: 6px;
 }
+button:hover:not(:disabled),
+.button:hover {
+  border-color: var(--muted);
+}
+button:active:not(:disabled) {
+  background: var(--pressed);
+}
 button:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
 }
 .primary {
-  background: var(--highlight) !important;
-  color: var(--highlight-ink) !important;
-  border-color: var(--highlight) !important;
+  background: #a1342a !important;
+  border-color: #a1342a !important;
+  color: #fff !important;
+  font-weight: 600;
 }
 button:focus-visible,
 .button:focus-within,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid var(--highlight);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 input[type="number"],
 select,
 textarea,
 .dialog input {
-  font: 16px var(--font);
-  background: var(--bg);
+  font: 13px var(--font);
+  background: var(--field);
   color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px 10px;
-  min-height: 40px;
+  border-radius: 2px;
+  padding: 4px 6px;
+  min-height: 30px;
 }
 input[type="number"] {
-  width: 76px;
+  width: 64px;
+  font-family: var(--mono);
 }
 input[type="range"] {
   width: 100%;
-  accent-color: var(--blue);
-  min-height: 32px;
+  accent-color: var(--ink);
+  min-height: 24px;
 }
 textarea {
   width: 100%;
   resize: vertical;
 }
-label {
-  font-size: 14px;
-}
 
-/* ---------- header ---------- */
+/* header */
 
 .app-header {
-  background: var(--deep);
-  color: #fff;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--line);
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 16px;
+  gap: 6px 12px;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 14px;
+  padding: 5px 8px;
 }
 h1 {
-  font: 400 26px/1.05 var(--display-font);
+  font: 700 14px/1 var(--font);
   margin: 0;
   white-space: nowrap;
 }
 .brand {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   flex: 1 1 320px;
 }
 #map-title {
   flex: 1;
-  max-width: 320px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: #fff;
-  font: 16px var(--font);
-  padding: 8px 10px;
-  border-radius: 6px;
-  min-height: 40px;
+  max-width: 280px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 13px var(--font);
+  padding: 4px 6px;
+  border-radius: 2px;
+  min-height: 28px;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
-.app-header button,
-.app-header .button {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.28);
-  color: #fff;
+.actions #new-map {
+  margin-left: 8px;
+}
+.actions #export-png {
+  margin-left: 8px;
 }
 
-/* ---------- layout ---------- */
+/* layout */
 
 main {
   flex: 1;
   display: grid;
-  grid-template-columns: 68px minmax(0, 1fr) 300px;
+  grid-template-columns: 48px minmax(0, 1fr) 290px;
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
@@ -169,36 +169,50 @@ main {
 .tools {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px;
+  gap: 2px;
+  padding: 4px;
+  background: var(--chrome);
   border-right: 1px solid var(--line);
   overflow-y: auto;
   min-height: 0;
 }
 .tools button {
-  width: 50px;
-  height: 50px;
+  position: relative;
+  width: 40px;
+  height: 38px;
   padding: 0;
   flex: none;
+  border-color: transparent;
+  background: transparent;
+}
+.tools button:hover {
+  border-color: var(--line);
 }
 .tools svg {
-  width: 24px;
-  height: 24px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.75;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.tools .key {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  font: 9px/1 var(--mono);
+  color: var(--muted);
+}
 .tools button.active {
-  background: var(--highlight);
-  color: var(--highlight-ink);
-  border-color: var(--highlight);
+  background: var(--pressed);
+  border-color: var(--line);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .stage {
   position: relative;
-  background: #24548c;
+  background: var(--backdrop);
   overflow: hidden;
 }
 #map-canvas {
@@ -215,100 +229,114 @@ main {
 }
 .status {
   position: absolute;
-  left: 10px;
-  bottom: 10px;
-  background: rgba(10, 25, 50, 0.8);
-  color: #fff;
-  font-size: 13px;
-  padding: 6px 10px;
-  border-radius: 6px;
+  left: 0;
+  bottom: 0;
+  background: var(--chrome);
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  font: 11px/1 var(--mono);
+  padding: 6px 8px;
   pointer-events: none;
-  font-variant-numeric: tabular-nums;
-  max-width: calc(100% - 180px);
+  max-width: calc(100% - 140px);
+}
+.status:empty {
+  display: none;
 }
 .zoom {
   position: absolute;
-  right: 10px;
-  bottom: 10px;
+  right: 6px;
+  bottom: 6px;
   display: flex;
-  gap: 4px;
 }
 .zoom button {
-  background: rgba(10, 25, 50, 0.8);
-  color: #fff;
-  border-color: transparent;
-  min-width: 44px;
-  min-height: 44px;
+  border-radius: 0;
+  margin-left: -1px;
+  min-width: 34px;
+  min-height: 30px;
+}
+.zoom button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+.zoom button:last-child {
+  border-radius: 0 3px 3px 0;
 }
 
-/* ---------- side panel ---------- */
+/* side panel */
 
 .panel {
   border-left: 1px solid var(--line);
   overflow-y: auto;
-  padding: 4px 16px 24px;
+  padding: 0 0 16px;
   min-height: 0;
 }
 .panel section {
-  padding: 14px 0;
+  padding: 0 10px 12px;
+}
+.panel h2 {
+  font: 600 12px/1 var(--font);
+  margin: 0 -10px 8px;
+  padding: 6px 10px;
+  background: var(--chrome);
+  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
-.panel section:last-child {
+.panel section:first-child h2 {
+  border-top: 0;
+}
+.panel h2.subheading {
+  background: none;
   border: 0;
-}
-h2 {
-  font: 700 14px/1.2 var(--font);
-  margin: 0 0 10px;
-}
-h2.subheading {
-  margin-top: 14px;
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--muted);
+  font-weight: 400;
 }
 .hint {
   color: var(--muted);
-  font-size: 13px;
-  margin: 10px 0 0;
+  font-size: 12px;
+  margin: 8px 0 0;
 }
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .row.end {
   justify-content: flex-end;
 }
 .button.wide {
   width: 100%;
-  background: var(--blue);
-  color: #fff;
-  border-color: var(--blue);
-  min-height: 44px;
 }
 .full-width {
   width: 100%;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 .slider {
   display: grid;
-  grid-template-columns: 92px 1fr;
+  grid-template-columns: 84px 1fr;
   align-items: center;
-  gap: 8px;
-  margin-top: 8px;
-  font-size: 14px;
+  gap: 6px;
+  margin-top: 4px;
+}
+.slider b {
+  font: 400 11px var(--mono);
+  color: var(--muted);
 }
 .check {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
-  margin-top: 10px;
-  font-size: 14px;
-  min-height: 32px;
+  margin-top: 6px;
+  min-height: 24px;
 }
 .check input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--blue);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--ink);
 }
 
 .segmented {
@@ -316,46 +344,53 @@ h2.subheading {
 }
 .segmented button {
   border-radius: 0;
-  min-width: 44px;
+  min-width: 32px;
   margin-left: -1px;
-  padding: 0 10px;
+  padding: 0 8px;
   white-space: nowrap;
 }
 .segmented button:first-child {
-  border-radius: 6px 0 0 6px;
+  margin-left: 0;
+  border-radius: 3px 0 0 3px;
 }
 .segmented button:last-child {
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 3px 3px 0;
 }
 .segmented button.active {
-  background: var(--blue);
-  color: #fff;
-  border-color: var(--blue);
+  background: var(--pressed);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  font-weight: 600;
 }
 
 /* swatch grids for terrain, objects and map styles */
 .palette {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(62px, 1fr));
-  gap: 6px;
+  gap: 2px;
 }
 .palette button {
   flex-direction: column;
   height: auto;
-  padding: 6px 2px;
-  gap: 5px;
-  font-size: 13px;
+  padding: 4px 2px;
+  gap: 3px;
+  font-size: 11px;
   line-height: 1.1;
   text-align: center;
+  background: transparent;
+  border-color: transparent;
+  border-radius: 2px;
+}
+.palette button:hover {
+  border-color: var(--line);
 }
 .palette canvas {
-  width: 36px;
-  height: 36px;
-  border-radius: 3px;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
 }
 .palette button.active {
-  border-color: var(--blue);
-  box-shadow: inset 0 0 0 2px var(--blue);
+  background: var(--pressed);
+  border-color: var(--ink);
 }
 .palette.styles {
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
@@ -365,8 +400,8 @@ h2.subheading {
   height: 44px;
 }
 .group-label {
-  margin: 10px 0 6px;
-  font-size: 13px;
+  margin: 8px 0 2px;
+  font-size: 11px;
   color: var(--muted);
 }
 .group-label:first-child {
@@ -374,42 +409,40 @@ h2.subheading {
 }
 
 .colour-swatch {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
+  width: 28px;
+  height: 28px;
+  border-radius: 2px;
   border: 1px solid var(--line);
 }
 #pick-colour.active {
-  background: var(--highlight);
-  color: var(--highlight-ink);
-  border-color: var(--highlight);
+  background: var(--pressed);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .key-row {
   display: grid;
-  grid-template-columns: 32px 1fr;
-  gap: 8px;
-  margin-top: 8px;
+  grid-template-columns: 24px 1fr;
+  gap: 6px;
+  margin-top: 6px;
   align-items: start;
 }
 .room-badge {
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--ink);
   border-radius: 50%;
-  background: var(--deep);
-  color: #fff;
   display: grid;
   place-items: center;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 12px;
 }
 
-/* ---------- dialog and toast ---------- */
+/* dialog and toast */
 
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(5, 12, 25, 0.55);
+  background: rgba(0, 0, 0, 0.4);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -418,16 +451,17 @@ h2.subheading {
 .dialog {
   background: var(--bg);
   color: var(--ink);
-  border-radius: 10px;
-  padding: 18px;
-  width: min(560px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 14px;
+  width: min(520px, 100%);
   max-height: 90vh;
   overflow: auto;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3);
 }
 .dialog h3 {
-  margin: 0 0 10px;
-  font: 400 24px/1.1 var(--display-font);
+  margin: 0 0 8px;
+  font: 600 15px/1.2 var(--font);
 }
 .dialog input,
 .dialog textarea {
@@ -443,22 +477,20 @@ h2.subheading {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: 20px;
-  transform: translate(-50%, 20px);
+  bottom: 16px;
+  transform: translateX(-50%);
   opacity: 0;
-  background: var(--deep);
-  color: #fff;
-  padding: 10px 16px;
-  border-radius: 8px;
-  transition: 0.2s;
+  background: var(--ink);
+  color: var(--bg);
+  padding: 7px 12px;
+  border-radius: 3px;
+  transition: opacity 0.15s;
   pointer-events: none;
   z-index: 20;
-  font-size: 14px;
   max-width: 90vw;
 }
 .toast.visible {
   opacity: 1;
-  transform: translate(-50%, 0);
 }
 @media (prefers-reduced-motion: reduce) {
   .toast {
@@ -475,7 +507,7 @@ h2.subheading {
   white-space: nowrap;
 }
 
-/* ---------- narrow screens ---------- */
+/* narrow screens: bigger touch targets */
 
 @media (max-width: 760px) {
   html,
@@ -484,6 +516,20 @@ h2.subheading {
   }
   body {
     display: block;
+    font-size: 14px;
+  }
+  button,
+  .button,
+  select,
+  input[type="number"] {
+    min-height: 40px;
+  }
+  input[type="number"],
+  select,
+  textarea,
+  #map-title,
+  .dialog input {
+    font-size: 16px;
   }
   main {
     display: flex;
@@ -495,14 +541,19 @@ h2.subheading {
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
+  .tools button {
+    width: 44px;
+    height: 44px;
+  }
+  .actions #new-map,
+  .actions #export-png {
+    margin-left: 0;
+  }
   .stage {
     height: 62vh;
     min-height: 320px;
   }
   .panel {
     border-left: 0;
-  }
-  h1 {
-    font-size: 22px;
   }
 }

@@ -88,7 +88,7 @@ export function initTools() {
     ...TOOLS.map(([id, label, shortcut, svg]) => {
       const button = createElement("button", { title: `${label} (${shortcut})`, onclick: () => setTool(id) });
       button.dataset.tool = id;
-      button.innerHTML = `${svg}<span class="visually-hidden">${label}</span>`;
+      button.innerHTML = `${svg}<span class="key" aria-hidden="true">${shortcut}</span><span class="visually-hidden">${label}</span>`;
       return button;
     }),
   );
