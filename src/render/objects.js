@@ -231,15 +231,15 @@ const OBJECT_PAINTERS = {
     ctx.strokeRect(...r);
   },
   ramp(ctx, { style, px, py, cx, cy, vertical, uphill }) {
-    // Same frame as stairs, with a solid triangle pointing uphill along the walking direction
-    // (horizontal when `vertical`).
+    // Same frame as stairs, with a ramp seen from the side (a right-angled wedge), always upright.
+    // When the ramp runs east-west (`vertical` treads) the wedge rises towards the high side;
+    // north-south ramps can't show their direction this way, so the cliff ticks do.
     ctx.strokeRect(px + 3, py + 3, CELL - 6, CELL - 6);
-    const point = (along, across) =>
-      vertical ? [cx + along * uphill, cy + across] : [cx + across, cy + along * uphill];
+    const highSide = vertical ? uphill : 1;
     ctx.beginPath();
-    ctx.moveTo(...point(-6, -7));
-    ctx.lineTo(...point(7, 0));
-    ctx.lineTo(...point(-6, 7));
+    ctx.moveTo(cx - 11 * highSide, cy + 7);
+    ctx.lineTo(cx + 11 * highSide, cy + 7);
+    ctx.lineTo(cx + 11 * highSide, cy - 8);
     ctx.closePath();
     ctx.fillStyle = style.ink;
     ctx.fill();

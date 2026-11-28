@@ -30,7 +30,7 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
   side (longer for bigger drops). No height numbers on the map (the user doesn't want them); the editor
   status bar shows a square's height.
 - Stairs and Ramp (`CLIMBING_OBJECTS`) remove the cliff line across their walking direction. They face the one axis
-  where the height changes next to them (else the corridor rule); clicking turns them. The ramp is a stairs-style square with a solid triangle pointing uphill.
+  where the height changes next to them (else the corridor rule); clicking turns them. The ramp is a stairs-style square with an upright side-view wedge (rises toward the high side on east-west ramps).
 - The user exports to D&D Beyond's VTT, so elevation must read from the PNG alone.
 
 ## Code layout
