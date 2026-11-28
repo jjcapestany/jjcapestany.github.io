@@ -12,6 +12,10 @@ export const editor = {
   stamp: "door",
   /** Brush size in squares (1-3). */
   brush: 1,
+  /** Level the Elevation tool sets (ELEVATION.min..max). */
+  elevationLevel: 1,
+  /** Elevation tool mode: "paint" with the brush or "fill" a connected area. */
+  elevationMode: "paint",
   /** Grid square under the pointer, or null. */
   hover: null,
   /** Current pointer gesture, or null (see src/ui/pointer.js). */

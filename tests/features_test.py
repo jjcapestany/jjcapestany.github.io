@@ -1,7 +1,9 @@
-"""Checks auto style, tinted floors, Tidy edges and the object previews in headless Chromium.
+"""Checks auto style, tinted floors, Tidy edges, elevation and the object previews in headless Chromium.
 Run: pip install playwright numpy pillow scipy && playwright install chromium
      python tests/features_test.py [screenshot_dir]
 With screenshot_dir, it also saves object panel previews in a few map styles for a visual check."""
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
 import json, os, sys, numpy as np
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -61,6 +63,35 @@ with serve() as url, sync_playwright() as p:
     build(pg, "Zul'Farrak.webp"); m, _ = grid(pg)
     check('style picked from dungeon name', m['style'] == 'desert', m['style'])
     pg.click('#auto-done')
+
+    # elevation: paint a raised area, fill a sunken one, undo, and old maps without elevation still load
+    pg.click('#new-map'); pg.wait_for_timeout(300)
+    box = pg.locator('#map-canvas').bounding_box()
+    z = min((box['width'] - 32) / (40 * 32), (box['height'] - 32) / (30 * 32))
+    ox = box['x'] + (box['width'] - 40 * 32 * z) / 2; oy = box['y'] + (box['height'] - 30 * 32 * z) / 2
+    at = lambda cx, cy: (ox + (cx + .5) * 32 * z, oy + (cy + .5) * 32 * z)
+    def drag(a, c):
+        pg.mouse.move(*at(*a)); pg.mouse.down()
+        for k in (.5, 1): pg.mouse.move(at(*a)[0] + (at(*c)[0] - at(*a)[0]) * k, at(*a)[1] + (at(*c)[1] - at(*a)[1]) * k)
+        pg.mouse.up()
+    pg.keyboard.press('r'); drag((2, 2), (12, 9))
+    pg.keyboard.press('1'); pg.click('#elevation-level button[data-level="1"]'); drag((3, 3), (6, 3)); pg.wait_for_timeout(700)
+    m, _ = grid(pg); E = np.array(m['elev']).reshape(m['h'], m['w'])
+    check('paint raises the brushed squares', (E[3, 3:7] == 1).all() and E.sum() == 4, f"sum={E.sum()}")
+    pg.click('#elevation-mode button[data-mode="fill"]'); pg.click('#elevation-level button[data-level="-1"]')
+    pg.mouse.click(*at(10, 8)); pg.wait_for_timeout(700)
+    m, _ = grid(pg); E = np.array(m['elev']).reshape(m['h'], m['w'])
+    check('fill lowers the connected ground-level area', (E == -1).sum() == 11 * 8 - 4 and (E[3, 3:7] == 1).all(), f"{(E == -1).sum()} squares")
+    status = pg.inner_text('#status')
+    check('status shows the height', 'Height' in status and '10 ft' in status, status)
+    pg.click('#elevation-step'); pg.select_option('#elevation-step', '5'); pg.wait_for_timeout(700)
+    m, _ = grid(pg); check('feet per level is saved', m['elevStep'] == 5)
+    pg.click('#undo'); pg.click('#undo'); pg.wait_for_timeout(700)
+    m, _ = grid(pg); E = np.array(m['elev']); check('undo reverts elevation edits', m['elevStep'] == 10 and (E == -1).sum() == 0)
+    legacy = {'title': 'Old map', 'w': 10, 'h': 8, 'style': 'blue', 'cells': [1] * 80, 'obj': {}, 'notes': {}}
+    pg.set_input_files('#open-map', files=[{'name': 'old.json', 'mimeType': 'application/json', 'buffer': json.dumps(legacy).encode()}])
+    pg.wait_for_timeout(700); m, _ = grid(pg)
+    check('maps saved before elevation load flat', m['title'] == 'Old map' and m['elev'] == [0] * 80 and m['elevStep'] == 10)
 
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)

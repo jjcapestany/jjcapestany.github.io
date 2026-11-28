@@ -5,7 +5,7 @@
  *   { type: "pan", startX, startY, viewX, viewY }
  *   { type: "pinch", distance, centreX, centreY, startView }
  *   { type: "screenshot", startX, startY, refX, refY }
- *   { type: "paint", last }          paint/erase strokes
+ *   { type: "paint", last, apply }   brush strokes (paint, erase, elevation); apply(at) edits one spot
  *   { type: "shape", from, to }      room and corridor previews
  *   { type: "idle" }                 a finger lifted mid-pinch; ignore until all are up
  */
@@ -15,7 +15,14 @@ import { emit } from "../app/events.js";
 import { recordUndo } from "../app/history.js";
 import { cellKey, inBounds, setTerrain } from "../map/model.js";
 import { clamp, lineCells } from "../map/grid.js";
-import { paintBrush, floodFill, stampObject, toggleRoomNumber } from "../map/editing.js";
+import {
+  paintBrush,
+  paintElevation,
+  fillElevation,
+  floodFill,
+  stampObject,
+  toggleRoomNumber,
+} from "../map/editing.js";
 import { showToast } from "./dom.js";
 import { canvas, cellAtPoint, requestRedraw, updateStatus, zoomAt, zoomBy } from "./canvas-view.js";
 import { setTool, setBrush, setSpaceHeld, shapeCells, toolForShortcut } from "./tools.js";
@@ -53,8 +60,22 @@ function removeObjectAt(at) {
   emit("map");
 }
 
+/** The edit a brush stroke makes at each square it passes, or null if the tool isn't a brush. */
+function brushStrokeFor(tool) {
+  if (tool === "paint" || tool === "erase") {
+    const terrain = paintTerrain();
+    return (at) => paintBrush(editor.map, at, editor.brush, terrain);
+  }
+  if (tool === "elev" && editor.elevationMode === "paint") {
+    const level = editor.elevationLevel;
+    return (at) => paintElevation(editor.map, at, editor.brush, level);
+  }
+  return null;
+}
+
 /** Single-click tools that change the map immediately. */
 const CLICK_ACTIONS = {
+  elev: (at) => fillElevation(editor.map, at, editor.elevationLevel),
   fill: (at) => floodFill(editor.map, at, editor.terrain),
   stamp: (at) => stampObject(editor.map, at, editor.stamp),
   num: (at) => toggleRoomNumber(editor.map, at),
@@ -97,9 +118,10 @@ function onPointerDown(event) {
   if (tool === "text") return showLabelDialog(at);
 
   recordUndo();
-  if (tool === "paint" || tool === "erase") {
-    editor.drag = { type: "paint", last: at };
-    paintBrush(editor.map, at, editor.brush, paintTerrain());
+  const brushStroke = brushStrokeFor(tool);
+  if (brushStroke) {
+    editor.drag = { type: "paint", last: at, apply: brushStroke };
+    brushStroke(at);
     requestRedraw();
     return;
   }
@@ -144,8 +166,7 @@ function onPointerMove(event) {
       break;
     case "paint":
       if (moved) {
-        for (const [x, y] of lineCells(drag.last, at))
-          paintBrush(editor.map, { x, y }, editor.brush, paintTerrain());
+        for (const [x, y] of lineCells(drag.last, at)) drag.apply({ x, y });
         drag.last = at;
       }
       break;

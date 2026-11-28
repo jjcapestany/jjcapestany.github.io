@@ -45,7 +45,10 @@ export function tidyEdges(map) {
   for (const { cells } of regions) {
     if (cells.length >= MIN_REGION_SIZE) continue;
     if (cells.some((i) => map.obj[cellKey(i % map.w, (i / map.w) | 0)])) continue;
-    for (const i of cells) map.cells[i] = ROCK;
+    for (const i of cells) {
+      map.cells[i] = ROCK;
+      map.elev[i] = 0;
+    }
     changed += cells.length;
   }
   return changed;

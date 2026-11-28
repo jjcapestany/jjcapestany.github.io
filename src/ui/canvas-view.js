@@ -2,7 +2,7 @@
 import { CELL } from "../constants.js";
 import { TERRAINS, FLOOR } from "../data/terrain.js";
 import { editor, view, reference, ZOOM_LIMITS } from "../app/state.js";
-import { inBounds, terrainAt } from "../map/model.js";
+import { inBounds, terrainAt, elevationAt, formatElevation } from "../map/model.js";
 import { clamp } from "../map/grid.js";
 import { brushCells } from "../map/editing.js";
 import { renderMap, styleOf } from "../render/map-renderer.js";
@@ -73,7 +73,9 @@ export function updateStatus() {
   if (hover && inBounds(map, hover.x, hover.y)) {
     const terrain = terrainAt(map, hover.x, hover.y);
     const note = terrain > FLOOR ? `${TERRAINS[terrain].note} · ` : "";
-    square = `Square ${hover.x + 1}, ${hover.y + 1} · ${note}`;
+    const level = elevationAt(map, hover.x, hover.y);
+    const height = level ? `Height ${formatElevation(map, level)} · ` : "";
+    square = `Square ${hover.x + 1}, ${hover.y + 1} · ${height}${note}`;
   }
   byId("status").textContent =
     `${square}${map.w}×${map.h} (${map.w * 5}×${map.h * 5} ft) · ${Math.round(view.z * 100)}%`;

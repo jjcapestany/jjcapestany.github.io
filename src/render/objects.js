@@ -8,6 +8,7 @@ import { dot, star } from "./canvas-utils.js";
  * drawn vertically, print (true in the print style), and two helpers:
  *   poly(points, rotate)  path through [dx, dy] offsets from the centre, swapped when rotate is true
  *   bar(length, thickness) [x, y, w, h] of a bar across the square, following `vertical`
+ * Ramps also get `uphill` (+1: rises to the right/down, -1: to the left/up).
  * Stroke is preset to the style's ink at width 2, fill to the floor colour.
  */
 const OBJECT_PAINTERS = {
@@ -229,6 +230,28 @@ const OBJECT_PAINTERS = {
     ctx.fillRect(...r);
     ctx.strokeRect(...r);
   },
+  ramp(ctx, { style, px, py, cx, cy, vertical, print, uphill }) {
+    // Walked across the treads: horizontally when `vertical`. Chevrons point uphill.
+    ctx.save();
+    ctx.fillStyle = print ? "rgba(0,0,0,.08)" : "rgba(0,0,0,.12)";
+    ctx.fillRect(px + 3, py + 3, CELL - 6, CELL - 6);
+    ctx.strokeStyle = style.ink;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px + 3, py + 3, CELL - 6, CELL - 6);
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (const offset of [-7, 0, 7]) {
+      const along = offset - 2.5 * uphill;
+      const tip = offset + 2.5 * uphill;
+      const point = (a, b) => (vertical ? [cx + a, cy + b] : [cx + b, cy + a]);
+      ctx.moveTo(...point(along, -6));
+      ctx.lineTo(...point(tip, 0));
+      ctx.lineTo(...point(along, 6));
+    }
+    ctx.stroke();
+    ctx.restore();
+  },
   lever(ctx, { style, cx, cy }) {
     ctx.fillStyle = style.ink;
     ctx.fillRect(cx - 7, cy + 4, 14, 6);
@@ -243,7 +266,7 @@ const OBJECT_PAINTERS = {
 };
 
 /** Draws an object at grid position (x, y). */
-export function drawObject(ctx, style, item, x, y, vertical) {
+export function drawObject(ctx, style, item, x, y, vertical, uphill = 1) {
   const px = x * CELL;
   const py = y * CELL;
   const cx = px + CELL / 2;
@@ -268,5 +291,5 @@ export function drawObject(ctx, style, item, x, y, vertical) {
       ? [cx - thickness / 2, py + (CELL - length) / 2, thickness, length]
       : [px + (CELL - length) / 2, cy - thickness / 2, length, thickness];
 
-  OBJECT_PAINTERS[item.t]?.(ctx, { style, px, py, cx, cy, vertical, print, poly, bar });
+  OBJECT_PAINTERS[item.t]?.(ctx, { style, px, py, cx, cy, vertical, print, poly, bar, uphill });
 }

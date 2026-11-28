@@ -195,6 +195,34 @@
         </section>
 
         <section>
+          <h2>Elevation</h2>
+          <div class="row">
+            <span>Level</span>
+            <div class="segmented" id="elevation-level">
+              <button data-level="-2">−2</button><button data-level="-1">−1</button
+              ><button data-level="0">0</button><button data-level="1">+1</button
+              ><button data-level="2">+2</button><button data-level="3">+3</button>
+            </div>
+          </div>
+          <div class="row">
+            <span>Mode</span>
+            <div class="segmented" id="elevation-mode">
+              <button data-mode="paint">Paint</button><button data-mode="fill">Fill area</button>
+            </div>
+          </div>
+          <div class="row">
+            <label
+              >Each level is
+              <select id="elevation-step">
+                <option value="10">10 ft</option>
+                <option value="5">5 ft</option>
+              </select>
+            </label>
+          </div>
+          <p class="hint" id="elevation-hint"></p>
+        </section>
+
+        <section>
           <h2>Objects</h2>
           <div class="palette" id="object-palette"></div>
           <p class="hint">Click a door or stairs again to turn it. Right-click removes any object.</p>
@@ -215,8 +243,8 @@
             <button id="resize-map">Resize</button>
           </div>
           <p class="hint">
-            1 square = 5 ft. Space-drag or two fingers to pan, wheel or pinch to zoom. Keys: P R L F E O N T H
-            I, 1–3 brush.
+            1 square = 5 ft. Space-drag or two fingers to pan, wheel or pinch to zoom. Keys: P R L F E V O N T
+            H I, 1–3 brush.
           </p>
         </section>
       </aside>

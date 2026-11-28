@@ -18,6 +18,7 @@ import { initMapControls, syncMapControls, syncUndoButtons } from "./ui/map-cont
 import { initScreenshotControls, restoreSavedScreenshot } from "./ui/screenshot.js";
 import { initAutobuildPanel, syncControls as syncAutobuildControls } from "./ui/autobuild-panel.js";
 import { initPointer } from "./ui/pointer.js";
+import { initElevationPanel, syncElevationControls } from "./ui/elevation-panel.js";
 
 const saveSoon = () => autosaveMap(snapshot);
 
@@ -40,11 +41,13 @@ on("map", () => {
   syncUndoButtons();
   refreshStyleDependentUi();
   syncAutobuildControls();
+  syncElevationControls();
   updateStatus();
 });
 on("history", syncUndoButtons);
 on("tool", () => {
   renderPalettes();
+  syncElevationControls();
   requestRedraw();
 });
 
@@ -56,11 +59,13 @@ initMapControls(saveSoon);
 initScreenshotControls();
 initAutobuildPanel();
 initPointer();
+initElevationPanel();
 
 syncMapControls();
 syncUndoButtons();
 refreshStyleDependentUi();
 renderRoomKey(saveSoon);
+syncElevationControls();
 setTool("paint");
 setBrush(1);
 syncAutobuildControls();

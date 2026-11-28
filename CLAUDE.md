@@ -12,15 +12,25 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - `npm run lint` (ESLint) and `npm run format` (Prettier, width 110) before committing.
 - Browser tests (Python + Playwright, they start their own local server):
   `python tests/browser_test.py` (auto-build accuracy), `python tests/features_test.py [shots_dir]`
-  (auto style, tinted floors, Tidy edges + undo, object previews), `python tests/download_test.py` (Save/Export).
+  (auto style, tinted floors, Tidy edges + undo, elevation, object previews), `python tests/download_test.py` (Save/Export).
   Setup: `pip install playwright numpy pillow scipy && playwright install chromium`.
 
 ## Compatibility rules (saved maps and autosaves depend on these)
 - A map cell stores an index into `TERRAINS` (`src/data/terrain.js`): never reorder or remove entries, only append.
   Rapids (24) is `hidden`: not in the palette, `sanitizeMap` turns it into Water.
-- Map style keys, object keys and the map JSON shape (`title,w,h,style,cells,obj,notes,sample`, see
+- Map style keys, object keys and the map JSON shape (`title,w,h,style,cells,elev,elevStep,obj,notes,sample`, see
   `src/map/model.js`) are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm` (`src/app/storage.js`).
-- Treat loaded JSON as untrusted: everything goes through `sanitizeMap`.
+- Treat loaded JSON as untrusted: everything goes through `sanitizeMap`. Maps without `elev` load as flat ground.
+
+## Elevation
+- Per-square level `elev` (−2..+3, open squares only; rock is always 0) and `elevStep` feet per level (10 or 5).
+- Elevation tool (V): paint with the brush, or fill the connected area at the clicked square's height.
+- Drawing (`src/render/elevation.js`): raised squares shaded lighter, sunken darker (barely visible on white
+  floors, by design the cliffs carry it); cliff lines between open squares of different height with ticks on the low
+  side (longer for bigger drops); "+10 ft" labels centred on each raised/sunken area.
+- Stairs and Ramp (`CLIMBING_OBJECTS`) remove the cliff line across their walking direction. They face the one axis
+  where the height changes next to them (else the corridor rule); clicking turns them. Ramp chevrons point uphill.
+- The user exports to D&D Beyond's VTT, so elevation must read from the PNG alone.
 
 ## Code layout
 - `index.html` markup only; `styles.css`; `src/main.js` entry point wiring modules through events.

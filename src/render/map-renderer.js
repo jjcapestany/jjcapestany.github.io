@@ -1,6 +1,7 @@
 /**
  * Draws a whole map in map pixels (CELL per square), in layers:
- * rock, rock grid/hatching, terrain, floor grid, walls, objects, then labels on top.
+ * rock, rock grid/hatching, terrain, elevation shading, floor grid, cliffs, walls, objects,
+ * height labels, then room numbers and text labels on top.
  * Walls are not stored: they are drawn wherever an open square meets rock.
  */
 import { CELL, FONT } from "../constants.js";
@@ -10,6 +11,7 @@ import { isOpen, terrainAt, parseCellKey, inBounds } from "../map/model.js";
 import { isVertical } from "../map/editing.js";
 import { drawTerrainCell } from "./terrain.js";
 import { drawObject } from "./objects.js";
+import { shadeElevation, drawCliffs, drawHeightLabels, rampDirection } from "./elevation.js";
 
 export const styleOf = (map) => MAP_STYLES[map.style] || MAP_STYLES[DEFAULT_STYLE];
 
@@ -73,6 +75,7 @@ function drawTerrainAndFloorGrid(ctx, map, style) {
       if (terrain) drawTerrainCell(ctx, style, x, y, terrain);
     }
   }
+  shadeElevation(ctx, map);
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) {
       if (!isOpen(map, x, y)) continue;
@@ -124,9 +127,14 @@ function drawObjectsAndLabels(ctx, map, style) {
     const { x, y } = parseCellKey(key);
     if (!inBounds(map, x, y)) continue;
     const item = map.obj[key];
-    if (item.t === ROOM_NUMBER || item.t === TEXT_LABEL) labels.push([item, x, y]);
-    else drawObject(ctx, style, item, x, y, isVertical(map, x, y, item));
+    if (item.t === ROOM_NUMBER || item.t === TEXT_LABEL) {
+      labels.push([item, x, y]);
+      continue;
+    }
+    const uphill = item.t === "ramp" ? rampDirection(map, x, y, item) : 1;
+    drawObject(ctx, style, item, x, y, isVertical(map, x, y, item), uphill);
   }
+  drawHeightLabels(ctx, map, style);
 
   // Labels go last so nothing covers them; the floor-coloured outline keeps them readable.
   ctx.lineJoin = "round";
@@ -160,6 +168,7 @@ export function drawMap(ctx, map, style = styleOf(map)) {
   }
   if (style.hatch) drawHatching(ctx, map, style);
   drawTerrainAndFloorGrid(ctx, map, style);
+  drawCliffs(ctx, map, style);
   drawWalls(ctx, map, style);
   drawObjectsAndLabels(ctx, map, style);
 }

@@ -87,7 +87,14 @@ function rebuild() {
     style = pick.style;
     session.styleReason = pick.reason;
   }
-  Object.assign(map, { w: sample.width, h: sample.height, cells, style, title: editor.map.title });
+  Object.assign(map, {
+    w: sample.width,
+    h: sample.height,
+    cells,
+    elev: new Array(cells.length).fill(0),
+    style,
+    title: editor.map.title,
+  });
   if (session.clearObjects) {
     map.obj = {};
     map.notes = {};

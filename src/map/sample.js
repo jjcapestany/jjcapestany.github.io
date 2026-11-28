@@ -1,6 +1,6 @@
 /** The example map shown on first visit. */
 import { FLOOR, WATER, LAVA, PIT, RUBBLE } from "../data/terrain.js";
-import { createBlankMap, setTerrain, cellKey } from "./model.js";
+import { createBlankMap, setTerrain, setElevation, cellKey } from "./model.js";
 
 export function createSampleMap() {
   const map = createBlankMap(36, 26);
@@ -39,9 +39,14 @@ export function createSampleMap() {
   }
   setTerrain(map, 15, 23, PIT);
 
+  // The shrine is a raised dais reached by stairs; the forge's lava pool sits below the floor.
+  for (let y = 1; y <= 3; y++) for (let x = 14; x <= 23; x++) setElevation(map, x, y, 1);
+  for (let y = 11; y <= 14; y++) for (let x = 29; x <= 32; x++) setElevation(map, x, y, -1);
+
   place(3, 12, "stairs");
   place(13, 12, "door");
   place(18, 7, "door");
+  place(18, 4, "stairs");
   place(26, 12, "secret");
   place(18, 19, "bars");
   place(18, 20, "trap");
@@ -74,7 +79,7 @@ export function createSampleMap() {
   Object.assign(map.notes, {
     1: "Entry hall. Stairs up to the surface. Two goblin lookouts.",
     2: "Flooded gallery. Knee-deep water is difficult terrain; an eel waits in the pool.",
-    3: "Shrine of the tide. The altar holds the vault key; the statues wake if it is taken.",
+    3: "Shrine of the tide, on a dais 10 ft up. The altar holds the vault key; the statues wake if it is taken.",
     4: "Forge. Boss fight. Lava deals 10 (3d6) fire damage on entry.",
     5: "Collapsed cells. Rubble is difficult terrain; hidden pit (DC 13 Perception).",
   });

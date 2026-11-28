@@ -23,10 +23,14 @@ export const OBJECT_LABELS = {
   coffin: "Coffin",
   table: "Table",
   lever: "Lever",
+  ramp: "Ramp",
 };
 
 /** Objects that line up with the corridor they sit in; clicking them again turns them 90°. */
-export const TURNABLE_OBJECTS = new Set(["door", "secret", "bars", "stairs", "coffin", "table"]);
+export const TURNABLE_OBJECTS = new Set(["door", "secret", "bars", "stairs", "coffin", "table", "ramp"]);
+
+/** Objects that let you walk between elevation levels: no cliff edge is drawn across their walking direction. */
+export const CLIMBING_OBJECTS = new Set(["stairs", "ramp"]);
 
 /** Non-object markers kept in the same map.objects record. */
 export const ROOM_NUMBER = "num";

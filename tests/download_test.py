@@ -1,6 +1,8 @@
 """Checks that Save and Export PNG download real files outside claude.ai.
 Run: pip install playwright && playwright install chromium
      python tests/download_test.py"""
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
 import json, os, sys
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

@@ -1,7 +1,7 @@
 /** Map editing operations. Each one mutates the map it is given; callers handle undo and redraw. */
 import { FLOOR } from "../data/terrain.js";
-import { TURNABLE_OBJECTS, ROOM_NUMBER } from "../data/objects.js";
-import { cellKey, terrainAt, setTerrain, inBounds, isOpen } from "./model.js";
+import { TURNABLE_OBJECTS, CLIMBING_OBJECTS, ROOM_NUMBER } from "../data/objects.js";
+import { cellKey, terrainAt, setTerrain, inBounds, isOpen, elevationAt, setElevation } from "./model.js";
 import { lineCells } from "./grid.js";
 
 /** Offset that centres an odd brush (1 or 3) on the cursor and puts an even one down-right of it. */
@@ -19,6 +19,25 @@ export function brushCells(at, size) {
 
 export function paintBrush(map, at, size, terrain) {
   for (const [x, y] of brushCells(at, size)) setTerrain(map, x, y, terrain);
+}
+
+/** Raises or lowers the open squares under the brush to `level`. */
+export function paintElevation(map, at, size, level) {
+  for (const [x, y] of brushCells(at, size)) setElevation(map, x, y, level);
+}
+
+/** Sets `level` on the 4-connected open area that shares the clicked square's elevation. */
+export function fillElevation(map, at, level) {
+  if (!isOpen(map, at.x, at.y)) return;
+  const from = elevationAt(map, at.x, at.y);
+  if (from === level) return;
+  const stack = [[at.x, at.y]];
+  while (stack.length) {
+    const [x, y] = stack.pop();
+    if (!isOpen(map, x, y) || elevationAt(map, x, y) !== from) continue;
+    setElevation(map, x, y, level);
+    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
 }
 
 /** Squares of a filled rectangle between two corners. */
@@ -98,13 +117,32 @@ export const roomNumbers = (map) =>
     .map((item) => item.n)
     .sort((a, b) => a - b);
 
+/** Whether the open square next to (x, y) in direction (dx, dy) is at a different height. */
+const heightChanges = (map, x, y, dx, dy) =>
+  isOpen(map, x + dx, y + dy) && elevationAt(map, x + dx, y + dy) !== elevationAt(map, x, y);
+
 /**
- * Whether a turnable object at (x, y) is drawn vertically: across a horizontal corridor by default,
- * flipped when the user has turned it.
+ * Whether a turnable object at (x, y) is drawn vertically (bars across an east-west passage).
+ * Stairs and ramps first face the one direction where the height changes, so they bridge the cliff
+ * they sit against; everything else lines up across the corridor it is in. Turning flips either.
  */
 export function isVertical(map, x, y, item) {
-  const horizontalPassage = isOpen(map, x - 1, y) && isOpen(map, x + 1, y);
-  const verticalPassage = isOpen(map, x, y - 1) && isOpen(map, x, y + 1);
-  const vertical = horizontalPassage && !verticalPassage;
+  let vertical = null;
+  if (CLIMBING_OBJECTS.has(item.t)) {
+    const stepEastWest = heightChanges(map, x, y, -1, 0) || heightChanges(map, x, y, 1, 0);
+    const stepNorthSouth = heightChanges(map, x, y, 0, -1) || heightChanges(map, x, y, 0, 1);
+    if (stepEastWest !== stepNorthSouth) vertical = stepEastWest;
+  }
+  if (vertical === null) {
+    const horizontalPassage = isOpen(map, x - 1, y) && isOpen(map, x + 1, y);
+    const verticalPassage = isOpen(map, x, y - 1) && isOpen(map, x, y + 1);
+    vertical = horizontalPassage && !verticalPassage;
+  }
   return item.r ? !vertical : vertical;
 }
+
+/**
+ * Direction you walk across stairs or a ramp: "horizontal" when its treads are drawn vertically,
+ * otherwise "vertical".
+ */
+export const walkAxis = (map, x, y, item) => (isVertical(map, x, y, item) ? "horizontal" : "vertical");

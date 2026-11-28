@@ -2,6 +2,8 @@
 sets 114 squares and scores the auto-built map against eval/truth.json.
 Run: pip install playwright numpy pillow scipy && playwright install chromium
      python tests/browser_test.py"""
+import sys
+sys.stdout.reconfigure(encoding='utf-8')
 import json, os, sys, numpy as np
 from playwright.sync_api import sync_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
