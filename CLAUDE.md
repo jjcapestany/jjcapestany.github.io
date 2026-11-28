@@ -10,8 +10,12 @@ It was first built in a Claude chat and published as a claude.ai artifact; this 
 - Tools: Paint (P), Room rectangle (R), Corridor L-shape (L), Fill (F), Erase (E), Object stamp (O),
   Room number (N), Text label (T), Pan (H), Move screenshot (I). Brush 1–3. Undo/redo, pinch/wheel zoom.
 - Walls are not painted: they are drawn automatically wherever a non-rock cell meets rock.
-- Objects: door, secret door, bars, stairs (doors/stairs auto-orient to the corridor; click again to turn),
-  pillar, statue, chest, trap, altar, boss, monster. Right-click removes.
+- Objects: door, secret door, bars, stairs, coffin, table (auto-orient to the corridor; click again to turn),
+  pillar, statue, chest, trap, altar, boss, monster, portal, brazier, crate, barrel, tree, boulder, lever. Right-click removes.
+  (Rubble and webs are terrain, not objects.)
+- Tidy edges (`tidy()`): removes one-square bumps off wall faces (a square whose only neighbour has 3+ open neighbours,
+  so 1-wide corridor ends survive), fills dents (rock with 3+ open neighbours, majority terrain), clears specks <3.
+  Squares with objects are never touched. On the RFC test it changes 49 squares and nudges agreement 95.52% → 95.45%.
 - Room key panel: numbered rooms get a notes textarea.
 - Save/Open JSON, Export PNG, autosave to localStorage (`dmm.map`, screenshot in `dmm.refi`/`dmm.refm`).
 - **Auto-build from screenshot** (the main feature): upload a WoW dungeon map, it becomes a grid map.
@@ -43,6 +47,12 @@ Image is resampled to 4×4 pixels per cell. WoW-map mode, tuned on Ragefire Chas
 - Dark (lava/recess) cells: ≥40% pixels with g/r < bg - dV (dV=.12 default), 40<L<1.15·bgL; kept only within
   2 cells of floor; converted to the "Dark areas are" terrain (default Lava).
 - Cleanup: specks < minr removed, enclosed rock holes <6 cells filled.
+- Tinted floors (`tintFloors`, opt-in, off by default): per-cell g/r and b/r vs the median of floor cells; blue
+  (db>.10, db>dg+.05), green (dg>.10, dg>db+.02), pink (dg<-.07, db>-.14), patches ≥6 squares become the chosen terrain.
+  Off by default because WoW tints are often just subzone highlights (the RFC truth map treats them as floor).
+- Auto style (`pickStyle`, on by default): dungeon-name keywords (`DUNG`) in the screenshot filename or map title win;
+  otherwise the dominant special terrain (`TSTY`, ≥3% of open squares); otherwise the pre-build style. Picking a style
+  by hand during auto-build turns it off; unticking restores the pre-build style.
 Score on the test case: **95.5% cell agreement** (old brightness method: 37.7%); 391/394 mismatches lie on edges.
 
 ## Evaluation
@@ -50,9 +60,12 @@ Score on the test case: **95.5% cell agreement** (old brightness method: 37.7%);
 - `eval/algo6.py` = Python reference of the WoW-map algorithm; `eval/algo.py:score()` gives accuracy + per-class recall/precision;
   `eval/viz.py` overlays errors on the screenshot.
 - `tests/browser_test.py` runs the real page in headless Chromium and scores it. Run it after touching the algorithm.
+- `tests/features_test.py` checks auto style, tinted floors, Tidy edges + undo; pass a folder to also save object previews.
 - When the user supplies another screenshot + hand-made map, add it to eval/ and check params don't overfit one map.
 
+## How the user plays
+Exported PNGs go into D&D Beyond's VTT, which has no grid of its own: the map's grid lines are the play grid and the
+user scales the image by hand. Fog of war, tokens and measuring are handled there, so don't build them here.
+
 ## Ideas not done yet
-- Auto-pick a matching map style when building from a screenshot.
-- More objects (portals, braziers, crates, trees).
-- Mapping tinted floors (blue/green highlights) to terrain.
+- More dungeon names in `DUNG`; a second screenshot + hand-made map in eval/ to check tuning isn't RFC-specific.

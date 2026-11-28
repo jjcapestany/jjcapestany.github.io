@@ -110,7 +110,9 @@ textarea{width:100%;resize:vertical}
         <div id="aparch"><label class="rng"><span>Floors</span><input type="range" id="asens" min="0.4" max="1.6" step="0.05"></label>
           <label class="rng"><span>Dark areas</span><input type="range" id="adark" min="0" max="1" step="0.02"></label>
           <div class="row"><label>Dark areas are <select id="adtype"><option value="3">Lava</option><option value="0">Wall</option><option value="4">Pit</option><option value="2">Water</option><option value="23">Shallow water</option><option value="6">Deep water</option><option value="25">Mud</option><option value="26">Cooled lava</option><option value="29">Blood</option><option value="17">Fel</option><option value="16">Slime</option><option value="15">Swamp</option><option value="18">Void</option><option value="7">Ice</option></select></label></div>
-          <label class="chk"><input type="checkbox" id="amain"> Main area only (skips titles and art)</label></div>
+          <label class="chk"><input type="checkbox" id="amain"> Main area only (skips titles and art)</label>
+          <label class="chk"><input type="checkbox" id="atint"> Tinted floors become terrain</label>
+          <div id="atintc" class="row"><label>Blue <select id="atb"></select></label><label>Green <select id="atg"></select></label><label>Pink <select id="atp"></select></label></div></div>
         <div id="abright"><label class="rng"><span>Cutoff</span><input type="range" id="ath" min="0" max="255" step="1"></label>
           <label class="chk"><input type="checkbox" id="ainv"> Floors are darker than walls</label></div>
         <div id="acolor" hidden><div class="row"><button id="apick">Pick floor colour</button><span id="aswatch" class="swatch"></span></div>
@@ -118,6 +120,8 @@ textarea{width:100%;resize:vertical}
         <label class="chk" id="asmrow"><input type="checkbox" id="asm"> Smooth jagged edges</label>
         <label class="rng"><span>Specks <b id="aminv"></b></span><input type="range" id="amin" min="0" max="40" step="1"></label>
         <label class="chk" id="aliqrow"><input type="checkbox" id="aliq"> Find water and lava</label>
+        <label class="chk"><input type="checkbox" id="asty"> Pick a map style to match</label>
+        <p class="hint" id="astyh"></p>
         <div class="row end"><button id="acancel">Cancel</button><button id="adone" class="pri">Done</button></div>
         <p class="hint">Parchment-style WoW maps use "WoW map" automatically. Missing floors? Raise Floors. Other maps: try Brightness, or Colour and click a floor spot. Crop out game UI for best results.</p>
       </div>
@@ -130,7 +134,9 @@ textarea{width:100%;resize:vertical}
       <p class="hint">Upload or drop a screenshot of the dungeon's in-game or guide map and it becomes a grid map. The screenshot stays faded on top so you can fix spots by hand with the tools.</p>
     </section>
     <section><h2>Terrain</h2><div id="terr"></div>
-      <div class="row"><span>Brush</span><div class="seg" id="brush"><button data-b="1">1</button><button data-b="2">2</button><button data-b="3">3</button></div></div></section>
+      <div class="row"><span>Brush</span><div class="seg" id="brush"><button data-b="1">1</button><button data-b="2">2</button><button data-b="3">3</button></div></div>
+      <div class="row"><button id="tidy">Tidy edges</button></div>
+      <p class="hint">Tidy edges smooths one-square bumps and dents along walls and clears stray squares. Squares with objects are left alone.</p></section>
     <section><h2>Objects</h2><div class="sw" id="objs"></div><p class="hint">Click a door or stairs again to turn it. Right-click removes any object.</p></section>
     <section><h2>Room key</h2><div id="key"></div></section>
     <section><h2>Map</h2>
@@ -186,8 +192,19 @@ const TT=[
  {n:'Arcane',g:'Magic & dark',d:'rune',f:['#2c3a78','#e6e6e6'],m:['#8fd3ff','#000'],h:'Arcane runes: magical effects'},
  {n:'Sacred',g:'Magic & dark',d:'rune',f:['#f3e3a4','#fff'],m:['#c4921a','#000'],h:'Holy ground: radiant effects'}];
 const TER=TT.map(t=>t.n),TGROUPS=['Basic','Water','Fire','Hazards','Cold & sand','Wild','Built','Magic & dark'];
-const OBJ={door:'Door',secret:'Secret',bars:'Bars',stairs:'Stairs',pillar:'Pillar',statue:'Statue',chest:'Chest',trap:'Trap',altar:'Altar',boss:'Boss',mob:'Monster'};
-const TURN=new Set(['door','secret','bars','stairs']);
+const OBJ={door:'Door',secret:'Secret',bars:'Bars',stairs:'Stairs',pillar:'Pillar',statue:'Statue',chest:'Chest',trap:'Trap',altar:'Altar',boss:'Boss',mob:'Monster',
+ portal:'Portal',brazier:'Brazier',crate:'Crate',barrel:'Barrel',tree:'Tree',boulder:'Boulder',coffin:'Coffin',table:'Table',lever:'Lever'};
+const TURN=new Set(['door','secret','bars','stairs','coffin','table']);
+/* auto style: dungeon name keywords (letters only) per style, then terrain that dominates the built map */
+const DUNG={molten:'ragefire moltencore blackrockdepths blackrockcaverns blackrockspire blackwinglair blackrockfoundry firelands neltharus',
+ plague:'naxxramas stratholme scholomance plaguefall necroticwake draktharon',hellfire:'hellfire bloodfurnace shatteredhalls magtheridon blacktemple',
+ titan:'ulduar uldaman hallsofstone hallsoflightning hallsofvalor uldir',jungle:'zulgurub zulaman ataldazar kingsrest sunkentemple atalhakkar gundrak razorfen',
+ moon:'maraudon darkheartthicket wailingcaverns everbloom tirnascithe diremaul',forge:'grimbatol stonecore gnomeregan mechagon',scarlet:'scarletmonastery scarlethalls',
+ tide:'throneofthetides blackfathom shrineofthestorm slavepens steamvault serpentshrine eyeofazshara siegeofboralus',desert:'zulfarrak hallsoforigination tolvir ahnqiraj',
+ frost:'utgarde nexus oculus',icecrown:'icecrown pitofsaron forgeofsouls hallsofreflection',void:'shadowlabyrinth nyalotha manatombs auchenaicrypts sethekk ahnkahet azjolnerub',
+ stone:'deadmines shadowfangkeep stockade'};
+const TSTY={3:'molten',26:'molten',27:'molten',16:'plague',17:'hellfire',7:'frost',8:'frost',18:'void',2:'tide',6:'tide',23:'tide',9:'desert',15:'jungle',10:'jungle',33:'jungle',12:'jungle'};
+const TWHY={molten:'lava',plague:'slime',hellfire:'fel fire',frost:'ice and snow',void:'void',tide:'water',desert:'sand',jungle:'swamp and grass'};
 const STY={
  blue:{rock:'#2f6db5',out:'#24548c',rgrid:'rgba(255,255,255,.16)',hatch:null,floor:'#fbfdff',grid:'#a9c6ea',wall:'#0f3566',ink:'#0f3566',water:'#9fd0f5',wave:'#2f6db5',lava:'#ff8a3d',lava2:'#ffd166',pit:'#0f3566',danger:'#c8102e',gold:'#e0a91f'},
  stone:{rock:'#2a2c30',out:'#1b1d20',rgrid:null,hatch:'rgba(255,255,255,.16)',floor:'#d8d4cb',grid:'rgba(0,0,0,.18)',wall:'#0c0d0f',ink:'#1b1c1f',water:'#5d8fb3',wave:'#d8e9f5',lava:'#d9481c',lava2:'#ffb347',pit:'#0c0d0f',danger:'#a3161f',gold:'#c4911c'},
@@ -291,7 +308,8 @@ function drawCell(g,st,x,y,t){
 function star(g,cx,cy,r,n){g.beginPath();for(let i=0;i<n*2;i++){const a=-Math.PI/2+i*Math.PI/n,rr=i%2?r*.45:r;g.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}g.closePath()}
 function dot(g,x,y,r){g.beginPath();g.arc(x,y,r,0,7);g.fill()}
 function drawObj(g,st,o,x,y,v){
- const px=x*C,py=y*C,mx=px+C/2,my=py+C/2;g.lineWidth=2;g.strokeStyle=st.ink;g.fillStyle=st.floor;
+ const px=x*C,py=y*C,mx=px+C/2,my=py+C/2,mo=st===STY.ink;g.lineWidth=2;g.strokeStyle=st.ink;g.fillStyle=st.floor;
+ const poly=(P,rot)=>{g.beginPath();P.forEach(([a,b],i)=>{const X=mx+(rot?b:a),Y=my+(rot?a:b);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.closePath()};
  const bar=(l,th)=>v?[mx-th/2,py+(C-l)/2,th,l]:[px+(C-l)/2,my-th/2,l,th];
  switch(o.t){
  case'door':{const r=bar(26,10);g.fillRect(...r);g.strokeRect(...r);break}
@@ -305,6 +323,21 @@ function drawObj(g,st,o,x,y,v){
  case'altar':g.fillStyle=st.ink;g.fillRect(mx-11,my-6,22,12);g.fillStyle=st.floor;g.fillRect(mx-1.5,my-4,3,8);g.fillRect(mx-4,my-1.5,8,3);break;
  case'boss':g.fillStyle=st.danger;dot(g,mx,my-2,10);g.fillRect(mx-6,my+4,12,7);g.fillStyle=st.floor;dot(g,mx-4,my-2,2.8);dot(g,mx+4,my-2,2.8);g.fillRect(mx-1,my+6,2,5);break;
  case'mob':g.strokeStyle=st.danger;g.lineWidth=2.5;g.beginPath();g.arc(mx,my,8,0,7);g.stroke();g.fillStyle=st.danger;dot(g,mx,my,3);break;
+ case'portal':{const pc=mo?st.ink:'#8a4fe0';g.fillStyle=mo?'rgba(0,0,0,.1)':'rgba(138,79,224,.3)';dot(g,mx,my,12);g.strokeStyle=pc;g.lineWidth=2.5;g.beginPath();g.arc(mx,my,12,0,7);g.stroke();
+  g.lineWidth=1.6;g.beginPath();g.arc(mx,my,7.5,0,4.4);g.stroke();g.beginPath();g.arc(mx,my,3.5,3,7.6);g.stroke();break}
+ case'brazier':g.fillStyle=st.ink;dot(g,mx,my,10.5);g.fillStyle=mo?'#fff':st.lava;dot(g,mx,my,7.5);g.fillStyle=mo?st.ink:st.lava2;
+  g.beginPath();g.moveTo(mx,my-7);g.quadraticCurveTo(mx+5.5,my+1,mx,my+4.5);g.quadraticCurveTo(mx-5.5,my+1,mx,my-7);g.fill();break;
+ case'crate':g.fillStyle=mo?'#fff':'#b9824a';g.fillRect(mx-10,my-10,20,20);g.strokeRect(mx-10,my-10,20,20);g.lineWidth=1.4;g.beginPath();g.moveTo(mx-10,my-10);g.lineTo(mx+10,my+10);g.moveTo(mx+10,my-10);g.lineTo(mx-10,my+10);g.stroke();break;
+ case'barrel':g.fillStyle=mo?'#fff':'#9c6b3a';dot(g,mx,my,10);g.beginPath();g.arc(mx,my,10,0,7);g.stroke();g.lineWidth=1.2;g.beginPath();g.arc(mx,my,6,0,7);g.stroke();break;
+ case'tree':{const P=[];for(let i=0;i<7;i++){const a=i*.8976;P.push([mx+Math.cos(a)*7.5,my+Math.sin(a)*7.5])}
+  g.fillStyle=st.ink;for(const [a,b] of P)dot(g,a,b,6.7);dot(g,mx,my,9);g.fillStyle=mo?'#fff':'#4f8a3a';for(const [a,b] of P)dot(g,a,b,5.2);dot(g,mx,my,8);
+  g.fillStyle=mo?st.ink:'#2f5f22';dot(g,mx-2,my-2,2.4);dot(g,mx+3,my+2.5,1.9);break}
+ case'boulder':g.fillStyle=mo?'#fff':'#9a948a';poly([[-10,-3],[-6,-10],[3,-11],[10,-5],[11,4],[5,10],[-5,10],[-11,4]]);g.fill();g.stroke();
+  g.lineWidth=1.2;g.beginPath();g.moveTo(mx-3,my-4);g.lineTo(mx+2,my);g.lineTo(mx+1,my+5);g.stroke();break;
+ case'coffin':g.fillStyle=mo?'#fff':'#5a3a22';poly([[-4,-13],[4,-13],[7,-6],[4,13],[-4,13],[-7,-6]],!v);g.fill();g.stroke();
+  g.strokeStyle=mo?st.ink:st.gold;g.lineWidth=1.5;poly([[0,-8],[0,7]],!v);g.stroke();poly([[-3,-4],[3,-4]],!v);g.stroke();break;
+ case'table':{const r=bar(26,14);g.fillStyle=mo?'#fff':'#a9773f';g.fillRect(...r);g.strokeRect(...r);break}
+ case'lever':g.fillStyle=st.ink;g.fillRect(mx-7,my+4,14,6);g.lineWidth=3;g.beginPath();g.moveTo(mx,my+5);g.lineTo(mx+7,my-8);g.stroke();g.fillStyle=st.danger;dot(g,mx+7,my-8,3.5);break;
  }
 }
 const orient=(x,y,o)=>{const hp=!!(at(x-1,y)&&at(x+1,y)),vp=!!(at(x,y-1)&&at(x,y+1));const v=hp&&!vp;return o.r?!v:v};
@@ -367,6 +400,15 @@ function place(c){const k=c.x+','+c.y,o=S.obj[k];
  else{if(!at(c.x,c.y))setc(c.x,c.y,1);S.obj[k]={t:stamp,r:false}}}
 function numAt(c){const k=c.x+','+c.y;if(S.obj[k]&&S.obj[k].t==='num'){delete S.obj[k];return}
  const used=new Set(Object.values(S.obj).filter(o=>o.t==='num').map(o=>o.n));let n=1;while(used.has(n))n++;S.obj[k]={t:'num',n}}
+/* tidy: remove one-square bumps off wall faces, fill one-square dents, clear lone specks; squares with objects stay */
+function tidy(){const w=S.w,h=S.h,hasO=(x,y)=>!!S.obj[x+','+y],n4=(x,y)=>D4.reduce((s,[dx,dy])=>s+(at(x+dx,y+dy)?1:0),0);let n=0;
+ for(let pass=0;pass<4;pass++){const set=[];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const t=at(x,y),k=n4(x,y);
+   if(t){if(hasO(x,y))continue;if(!k)set.push([x,y,0]);else if(k===1){const [a,b]=D4.map(([dx,dy])=>[x+dx,y+dy]).find(([a,b])=>at(a,b));if(n4(a,b)>=3)set.push([x,y,0])}}
+   else if(k>=3){const cnt={};for(const [dx,dy] of D4){const v=at(x+dx,y+dy);if(v)cnt[v]=(cnt[v]||0)+1}set.push([x,y,+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]])}}
+  for(const [x,y,t] of set)setc(x,y,t);n+=set.length;if(!set.length)break}
+ for(const c of comps(w,h,i=>S.cells[i]>0))if(c.length<3&&!c.some(i=>S.obj[(i%w)+','+((i/w)|0)])){for(const i of c)S.cells[i]=0;n+=c.length}
+ return n}
 const cellOf=(px,py)=>({x:Math.floor((px-view.x)/view.z/C),y:Math.floor((py-view.y)/view.z/C)});
 function zoomAt(px,py,k){const z=clamp(view.z*k,.15,4);view.x=px-(px-view.x)*z/view.z;view.y=py-(py-view.y)*z/view.z;view.z=z;draw();status()}
 function zoomBy(k){const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,k)}
@@ -455,12 +497,13 @@ function stylePrev(c,st){const d=devicePixelRatio||1;c.width=72*d;c.height=44*d;
  g.strokeStyle=st.wall;g.lineWidth=2.5;if(st.glow){g.shadowColor=st.glow;g.shadowBlur=6}g.strokeRect(10,8,52,28);g.shadowBlur=0;
  g.fillStyle=st.ink;g.font='700 11px '+FF;g.textAlign='center';g.textBaseline='middle';g.fillText('1',23,16)}
 function renderStyles(){const wrap=$('styles');wrap.textContent='';for(const [gn,ks] of STG){const box=el('div',{className:'sw sty'});wrap.append(el('p',{className:'grp',textContent:gn}),box);for(const k of ks){const c=el('canvas');
- box.append(el('button',{className:k===S.style?'on':'',title:STYN[k]+(STYT[k]?' · '+STYT[k]:''),onclick:()=>{if(S.style===k)return;push();S.style=k;changed()}},[c,el('span',{textContent:STYN[k]})]));stylePrev(c,STY[k])}}}
+ box.append(el('button',{className:k===S.style?'on':'',title:STYN[k]+(STYT[k]?' · '+STYT[k]:''),onclick:()=>{if(S.style===k)return;push();S.style=k;if(A.on){A.asty=false;syncAuto()}changed()}},[c,el('span',{textContent:STYN[k]})]));stylePrev(c,STY[k])}}}
 $('resize').onclick=()=>{if(A.on)endAuto(true);const w=clamp($('mw').value|0,8,150),h=clamp($('mh').value|0,8,150);if(w===S.w&&h===S.h)return;push();
  const cells=new Array(w*h).fill(0);for(let y=0;y<Math.min(h,S.h);y++)for(let x=0;x<Math.min(w,S.w);x++)cells[y*w+x]=at(x,y);
  for(const k in S.obj){const [x,y]=k.split(',').map(Number);if(x>=w||y>=h)delete S.obj[k]}S.cells=cells;S.w=w;S.h=h;changed();fitView()};
 $('undo').onclick=undo;$('redo').onclick=redo;
 $('zin').onclick=()=>zoomBy(1.25);$('zout').onclick=()=>zoomBy(1/1.25);$('zfit').onclick=fitView;
+$('tidy').onclick=()=>{if(A.on)endAuto(true);push();const n=tidy();if(!n){hist.pop();sync();toast('Edges already look tidy');return}changed();toast(`Tidied ${n} square${n>1?'s':''}. Undo puts them back.`)};
 $('new').onclick=()=>{if(A.on)endAuto(true);push();S=blank(40,30);changed();fitView();toast('Blank map. Undo brings the old one back.')};
 
 /* ---------- dialogs, files ---------- */
@@ -497,7 +540,7 @@ function loadRef(src,fresh,meta){const im=new Image();im.onload=()=>{ref.img=im;
  if(fresh){Object.assign(ref,{x:0,y:0,s:S.w*C/im.width,op:.5,show:true});try{localStorage.setItem('dmm.refi',src)}catch(e){toast('Screenshot loaded, but it is too large to keep after a reload')}saveRef();startAuto();toast('Built a map from your screenshot. Adjust it in the panel, then press Done.')}
  else if(meta)for(const k of['x','y','s','op'])if(typeof meta[k]==='number'&&isFinite(meta[k]))ref[k]=meta[k];if(meta&&!fresh)ref.show=meta.show!==false;
  syncRef();draw()};im.src=src}
-function readImg(f){const r=new FileReader();r.onload=()=>loadRef(String(r.result),true);r.readAsDataURL(f)}
+function readImg(f){A.fname=f.name||'';const r=new FileReader();r.onload=()=>loadRef(String(r.result),true);r.readAsDataURL(f)}
 $('img').onchange=e=>{const f=e.target.files[0];if(f)readImg(f);e.target.value=''};
 $('rshow').onchange=e=>{ref.show=e.target.checked;saveRef();draw()};
 $('rop').oninput=e=>{ref.op=+e.target.value;draw()};$('rop').onchange=saveRef;
@@ -509,7 +552,8 @@ stage.addEventListener('dragover',e=>e.preventDefault());
 stage.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;if(f.type.startsWith('image/'))readImg(f);else f.text().then(loadMapText)});
 
 /* ---------- auto build from screenshot ---------- */
-const A={on:false,base:null,n:50,mode:'bright',sens:.8,dark:.62,dtype:3,main:true,px:null,bg:null,th:128,inv:false,tol:60,target:null,smooth:true,minr:4,liq:true,picking:false,stats:null,sw:0,sh:0,cleanObj:false};
+const A={on:false,base:null,n:50,mode:'bright',sens:.8,dark:.62,dtype:3,main:true,px:null,bg:null,th:128,inv:false,tol:60,target:null,smooth:true,minr:4,liq:true,picking:false,stats:null,sw:0,sh:0,cleanObj:false,
+ tint:false,tb:2,tg:16,tp:1,asty:true,styWhy:'',fname:''};
 const lum=(r,g,b)=>.299*r+.587*g+.114*b;
 function hsv(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return[h,mx?d/mx:0,mx]}
 function stats(){const w=A.n,h=clamp(Math.round(A.n*ref.img.height/ref.img.width),4,150);if(A.stats&&A.sw===w&&A.sh===h)return A.stats;
@@ -553,7 +597,20 @@ function classifyParch(){stats();const w=A.sw,h=A.sh,N=w*h,k=4,{GR,BR,LL,W}=A.px
  for(const c of comps(w,h,i=>out[i]===0&&!D[i]))if(c.length<6&&!c.edge)for(const i of c)out[i]=1;
  let nf=Uint8Array.from(out,v=>v===1?1:0);nf=grow(w,h,grow(w,h,nf,new Uint8Array(N).fill(1)),new Uint8Array(N).fill(1));
  for(const c of comps(w,h,i=>D[i]&&out[i]!==1)){if(c.some(i=>nf[i]))for(const i of c)out[i]=dt}
+ if(A.tint)tintFloors(out,w,h);
  return out}
+/* tinted floors: compare each floor square's colour with the typical floor colour; sizeable blue/green/pink patches become terrain */
+function tintFloors(out,w,h){const st=A.stats,N=w*h,gr=new Float32Array(N),br=new Float32Array(N),fl=[];
+ for(let i=0;i<N;i++){const r=st[i*3]+1;gr[i]=(st[i*3+1]+1)/r;br[i]=(st[i*3+2]+1)/r;if(out[i]===1)fl.push(i)}
+ if(!fl.length)return;const md=a=>{const t=fl.map(i=>a[i]).sort((x,y)=>x-y);return t[t.length>>1]},mg=md(gr),mb=md(br);
+ const rules=[[+A.tb,(dg,db)=>db>.10&&db>dg+.05],[+A.tg,(dg,db)=>dg>.10&&dg>db+.02],[+A.tp,(dg,db)=>dg<-.07&&db>-.14]];
+ for(const [t,m] of rules){if(t===1)continue;for(const c of comps(w,h,i=>out[i]===1&&m(gr[i]-mg,br[i]-mb)))if(c.length>=6)for(const i of c)out[i]=t}}
+function pickStyle(cells,fallback){const s=(A.fname+' '+S.title).toLowerCase().replace(/[^a-z ]/g,'').replace(/ +/g,'');
+ for(const k in DUNG)if(DUNG[k].split(' ').some(d=>s.includes(d)))return[k,'matches the dungeon name'];
+ const cnt={};let fl=0;for(const t of cells)if(t){fl++;const k=TSTY[t];if(k)cnt[k]=(cnt[k]||0)+1}
+ const best=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+ if(best&&cnt[best]>=Math.max(4,fl*.03))return[best,'the map has a lot of '+TWHY[best]];
+ return[fallback,'']}
 function classify(){if(A.mode==='parch')return classifyParch();const st=stats(),w=A.sw,h=A.sh,N=w*h;let f=new Uint8Array(N);
  for(let i=0;i<N;i++){const r=st[i*3],g=st[i*3+1],b=st[i*3+2];
   if(A.mode==='color'&&A.target){const t=A.target;f[i]=Math.hypot(r-t[0],g-t[1],b-t[2])<A.tol?1:0}else{const L=lum(r,g,b);f[i]=(A.inv?L<A.th:L>A.th)?1:0}}
@@ -567,7 +624,8 @@ function classify(){if(A.mode==='parch')return classifyParch();const st=stats(),
  if(liq>floors*.35)for(let i=0;i<N;i++)if(out[i]>1)out[i]=1;
  return out}
 function rebuild(){if(!A.on||!ref.img)return;const cells=classify(),w=A.sw,h=A.sh,b=JSON.parse(A.base);
- Object.assign(b,{w,h,cells,style:S.style,title:S.title});if(A.cleanObj){b.obj={};b.notes={}}
+ let style=S.style;if(A.asty)[style,A.styWhy]=pickStyle(cells,b.style);
+ Object.assign(b,{w,h,cells,style,title:S.title});if(A.cleanObj){b.obj={};b.notes={}}
  for(const k in b.obj){const [x,y]=k.split(',').map(Number);if(x>=w||y>=h)delete b.obj[k]}delete b.sample;S=b;
  ref.x=0;ref.y=0;ref.s=w*C/ref.img.width;saveRef();syncRef();changed()}
 let ar=0;const rebuildSoon=()=>{syncAuto();if(!ar)ar=requestAnimationFrame(()=>{ar=0;rebuild()})};
@@ -578,6 +636,8 @@ function endAuto(keep){if(!A.on)return;A.on=false;A.picking=false;if(!keep){S=JS
 function syncAuto(){$('abuild').hidden=!ref.img||A.on;$('autoc').hidden=!A.on;if(!A.on)return;
  $('an').value=A.n;$('anv').textContent=A.n;$('ath').value=A.th;$('ainv').checked=A.inv;$('atol').value=A.tol;$('asm').checked=A.smooth;$('amin').value=A.minr;$('aminv').textContent=A.minr;$('aliq').checked=A.liq;
  for(const b of $('amode').children)b.classList.toggle('on',b.dataset.m===A.mode);$('abright').hidden=A.mode!=='bright';$('aparch').hidden=A.mode!=='parch';$('asmrow').hidden=$('aliqrow').hidden=A.mode==='parch';$('asens').value=A.sens;$('adark').value=A.dark;$('adtype').value=A.dtype;$('amain').checked=A.main;$('acolor').hidden=A.mode!=='color';
+ $('atint').checked=A.tint;$('atintc').hidden=!A.tint;$('atb').value=A.tb;$('atg').value=A.tg;$('atp').value=A.tp;$('asty').checked=A.asty;
+ $('astyh').textContent=A.asty?`Style: ${STYN[S.style]||S.style}${A.styWhy?' because '+A.styWhy:' (nothing to match, kept as is)'}.`:'';$('astyh').hidden=!A.asty;
  $('aswatch').style.background=A.target?`rgb(${A.target.map(Math.round).join(',')})`:'transparent';$('apick').classList.toggle('on',A.picking)}
 function pickMode(){A.picking=true;if(!ref.show){ref.show=true;syncRef();draw()}syncAuto();toast('Click a floor area on the map to pick its colour')}
 $('abuild').onclick=startAuto;
@@ -592,6 +652,10 @@ $('asens').oninput=e=>{A.sens=+e.target.value;rebuildSoon()};
 $('adark').oninput=e=>{A.dark=+e.target.value;rebuildSoon()};
 $('adtype').onchange=e=>{A.dtype=+e.target.value;rebuildSoon()};
 $('amain').onchange=e=>{A.main=e.target.checked;rebuildSoon()};
+{const opts=[[1,'Floor (no change)'],...TT.map((T,i)=>[i,T.n]).filter(([i,n])=>i>1&&!TT[i].hide).sort((a,b)=>a[1].localeCompare(b[1]))];
+ for(const [id,key] of[['atb','tb'],['atg','tg'],['atp','tp']]){const s=$(id);for(const [v,n] of opts)s.append(el('option',{value:v,textContent:n}));s.onchange=e=>{A[key]=+e.target.value;rebuildSoon()}}}
+$('atint').onchange=e=>{A.tint=e.target.checked;rebuildSoon()};
+$('asty').onchange=e=>{A.asty=e.target.checked;if(!A.asty&&A.base)S.style=JSON.parse(A.base).style;rebuildSoon()};
 for(const b of $('amode').children)b.onclick=()=>{A.mode=b.dataset.m;if(A.mode==='color'&&!A.target)pickMode();rebuildSoon()};
 $('apick').onclick=pickMode;
 $('adone').onclick=()=>{endAuto(true);toast('Map kept. Add doors, stairs and room numbers next.')};
