@@ -47,9 +47,17 @@
               <button data-camera="orbit">Orbit</button><button data-camera="walk">Walk</button>
             </div>
             <div class="segmented" id="view3d-walls">
-              <button data-walls="full">Full walls</button><button data-walls="low">Low walls</button>
+              <button data-walls="cut" title="Hide everything above the level you are on">
+                Cut away above</button
+              ><button data-walls="all">Show all</button>
             </div>
             <label class="check"><input type="checkbox" id="view3d-grid" /> Grid</label>
+            <div class="floor-switch">
+              <button id="view3d-level-down" aria-label="Level below" title="Level below (Page Down)">
+                ▼</button
+              ><select id="view3d-level" aria-label="Level"></select
+              ><button id="view3d-level-up" aria-label="Level above" title="Level above (Page Up)">▲</button>
+            </div>
             <button id="view3d-reset">Reset view</button>
             <button id="view3d-exit">Back to 2D</button>
           </div>
@@ -187,6 +195,33 @@
         </section>
 
         <section>
+          <h2>Levels</h2>
+          <div class="floor-list" id="level-list"></div>
+          <div class="row">
+            <button id="level-add-above">Add level on top</button
+            ><button id="level-add-below">Add below</button><button id="level-delete">Delete</button>
+          </div>
+          <div class="row">
+            <span>Rooms are</span>
+            <div class="segmented" id="room-height">
+              <button data-height="1">5</button><button data-height="2">10</button
+              ><button data-height="3">15</button><button data-height="4">20</button
+              ><button data-height="6">30</button><button data-height="8">40 ft</button>
+            </div>
+          </div>
+          <div class="row">
+            <span>Above the top</span>
+            <div class="segmented" id="map-top">
+              <button data-top="indoors">Indoors</button><button data-top="outdoors">Outdoors</button>
+            </div>
+          </div>
+          <p class="hint">
+            Each level is 5 ft. Painting floor digs out a room this tall; lower floors show through open air,
+            and ledges below the room height show raised. Page Up / Page Down switch levels.
+          </p>
+        </section>
+
+        <section>
           <h2>Terrain</h2>
           <div id="terrain-palette"></div>
           <div class="row">
@@ -200,31 +235,22 @@
         </section>
 
         <section>
-          <h2>Elevation</h2>
+          <h2>Height</h2>
           <div class="row">
-            <span>Level</span>
-            <div class="segmented" id="elevation-level">
-              <button data-level="-2">−2</button><button data-level="-1">−1</button
-              ><button data-level="0">0</button><button data-level="1">+1</button
-              ><button data-level="2">+2</button><button data-level="3">+3</button>
+            <span>Move floor to</span>
+            <div class="segmented" id="height-rise">
+              <button data-rise="-2">−10</button><button data-rise="-1">−5</button
+              ><button data-rise="0">this level</button><button data-rise="1">+5</button
+              ><button data-rise="2">+10 ft</button>
             </div>
           </div>
           <div class="row">
             <span>Mode</span>
-            <div class="segmented" id="elevation-mode">
+            <div class="segmented" id="height-mode">
               <button data-mode="paint">Paint</button><button data-mode="fill">Fill area</button>
             </div>
           </div>
-          <div class="row">
-            <label
-              >Each level is
-              <select id="elevation-step">
-                <option value="10">10 ft</option>
-                <option value="5">5 ft</option>
-              </select>
-            </label>
-          </div>
-          <p class="hint" id="elevation-hint"></p>
+          <p class="hint" id="height-hint"></p>
         </section>
 
         <section>

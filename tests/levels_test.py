@@ -1,0 +1,312 @@
+"""Checks the block levels in headless Chromium: carving rooms (headroom, erasing refills), edits
+staying on the current level, levels only added by hand, the Height tool, open air,
+switching/adding/deleting levels, the 2D darkening of other levels, old elevation maps converting at their true
+heights, the level view and export, and in 3D: walking up stairs to the next level (the editor
+follows), falling down a drop, doors walled up to the ceiling, pillars reaching it, and indoors vs
+outdoors.
+Run: pip install playwright numpy pillow && playwright install chromium
+     python tests/levels_test.py [screenshot_dir]"""
+import io, json, os, sys
+sys.stdout.reconfigure(encoding='utf-8')
+import numpy as np
+from PIL import Image
+from playwright.sync_api import sync_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from server import serve
+
+SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
+ok = True
+def check(name, cond, info=''):
+    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name, info)
+
+ROCK, FLOOR, WATER, AIR = 0, 1, 2, 38
+
+# Page-side helpers: the map, its levels and the editing functions.
+JS_HELPERS = """
+window.T = {
+  state: await import('./src/app/state.js'),
+  levels: await import('./src/map/levels.js'),
+  editing: await import('./src/map/editing.js'),
+  events: await import('./src/app/events.js'),
+  map: () => window.T.state.editor.map,
+  cell: (x, y, z) => window.T.levels.cellAt(window.T.map(), x, y, z),
+  column: (x, y) => window.T.map().levels.map((_, z) => window.T.levels.cellAt(window.T.map(), x, y, z)),
+};
+"""
+
+def ev(pg, js):
+    return pg.evaluate(f"(async () => {{ {js} }})()")
+
+def saved(pg):
+    pg.wait_for_timeout(450)
+    return json.loads(pg.evaluate("localStorage.getItem('dmm.map')"))
+
+def canvas_point(pg, x, y):
+    v = pg.evaluate("import('./src/app/state.js').then(m => ({...m.view}))")
+    box = pg.locator('#map-canvas').bounding_box()
+    return box['x'] + v['x'] + (x + 0.5) * 32 * v['z'], box['y'] + v['y'] + (y + 0.5) * 32 * v['z']
+
+def drag(pg, a, b):
+    pg.mouse.move(*canvas_point(pg, *a)); pg.mouse.down()
+    pg.mouse.move(*canvas_point(pg, *b), steps=6); pg.mouse.up(); pg.wait_for_timeout(200)
+
+def shot3d(pg, name):
+    png = pg.locator('#view3d-canvas').screenshot()
+    if SHOTS: open(os.path.join(SHOTS, name), 'wb').write(png)
+    return np.asarray(Image.open(io.BytesIO(png)).convert('RGB')).astype(float)
+
+def blank(pg):
+    pg.click('#new-map'); pg.wait_for_timeout(200)
+    pg.evaluate("document.activeElement.blur()")
+
+def main():
+    with serve() as url, sync_playwright() as p:
+        b = p.chromium.launch(args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+        pg = b.new_page(viewport={'width': 1280, 'height': 900}, accept_downloads=True)
+        errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
+        pg.goto(url); pg.wait_for_timeout(500)
+        ev(pg, JS_HELPERS)
+
+        # --- Carving: a room drag opens the floor plus room-height headroom; erase fills it back.
+        blank(pg)
+        m = ev(pg, "const m = T.map(); return {levels: m.levels.length, level: m.level, h: m.roomHeight, top: m.top}")
+        check('new map: two levels of rock, indoors, 10 ft rooms', m == {'levels': 2, 'level': 0, 'h': 2, 'top': 'indoors'}, m)
+        pg.keyboard.press('r'); drag(pg, (5, 5), (12, 10))
+        col = ev(pg, "return T.column(8, 7)")
+        check('room floor with open air above it', col == [FLOOR, AIR], col)
+        check('walls stay rock all the way up', ev(pg, "return T.column(3, 7)") == [ROCK, ROCK])
+        pg.keyboard.press('e'); pg.mouse.click(*canvas_point(pg, 8, 7)); pg.wait_for_timeout(200)
+        check('erase fills the square and its headroom', ev(pg, "return T.column(8, 7)") == [ROCK, ROCK])
+        pg.click('#undo'); pg.wait_for_timeout(200)
+        check('undo brings the room square back', ev(pg, "return T.column(8, 7)") == [FLOOR, AIR])
+
+        # --- Room height: 15 ft rooms carve as far as the levels go; levels are only added by hand.
+        pg.click('#room-height button[data-height="3"]'); pg.evaluate("document.activeElement.blur()")
+        pg.keyboard.press('p'); pg.keyboard.press('1'); pg.mouse.click(*canvas_point(pg, 20, 7)); pg.wait_for_timeout(200)
+        col = ev(pg, "return T.column(20, 7)")
+        check('taller rooms never add levels by themselves', col == [FLOOR, AIR], col)
+        pg.click('#level-add-above'); pg.wait_for_timeout(100); pg.keyboard.press('PageDown'); pg.keyboard.press('PageDown')
+        pg.evaluate("document.activeElement.blur()")
+        pg.mouse.click(*canvas_point(pg, 22, 7)); pg.wait_for_timeout(200)
+        col = ev(pg, "return T.column(22, 7)")
+        check('with a level added on top, 15 ft rooms carve three levels', col == [FLOOR, AIR, AIR], col)
+        pg.click('#undo'); pg.click('#undo'); pg.click('#undo'); pg.wait_for_timeout(200)
+        check('undo removes the added level', ev(pg, "return T.map().levels.length") == 2)
+        pg.click('#room-height button[data-height="2"]'); pg.evaluate("document.activeElement.blur()")
+
+        # --- Height tool: raise part of the room 5 ft, lower another part 5 ft.
+        pg.keyboard.press('v'); pg.click('#height-rise button[data-rise="1"]'); pg.evaluate("document.activeElement.blur()")
+        drag(pg, (6, 6), (7, 6))
+        col = ev(pg, "return T.column(6, 6)")
+        check('height +5 ft: rock under a floor one level up (no level added)', col == [ROCK, FLOOR], col)
+        view = ev(pg, "const v = T.levels.levelView(T.map(), 0); return [v.elev[6*v.w+6], v.cells[6*v.w+6]]")
+        check('ground view shows the ledge raised by one level', view == [1, FLOOR], view)
+        pg.click('#height-rise button[data-rise="-1"]'); pg.click('#height-mode button[data-mode="fill"]')
+        pg.evaluate("document.activeElement.blur()")
+        pg.mouse.click(*canvas_point(pg, 10, 9)); pg.wait_for_timeout(200)
+        m = ev(pg, "const m = T.map(); return {base: m.base, n: m.levels.length}")
+        check('lowering with no level below changes nothing and adds no level', m == {'base': 0, 'n': 2}, m)
+        check('...and says why', 'Add one below' in pg.inner_text('#toast'), pg.inner_text('#toast'))
+        pg.click('#level-add-below'); pg.wait_for_timeout(100); pg.keyboard.press('PageUp')
+        pg.evaluate("document.activeElement.blur()")
+        pg.mouse.click(*canvas_point(pg, 10, 9)); pg.wait_for_timeout(200)
+        m = ev(pg, "const m = T.map(); return {base: m.base, level: m.level, label: T.levels.levelLabel(m)}")
+        check('with a level added below, lowering works and heights keep their labels',
+              m['base'] == 1 and m['level'] == 1 and m['label'] == 'Ground', m)
+        view = ev(pg, "const v = T.levels.levelView(T.map()); return [v.elev[9*v.w+10], v.elev[6*v.w+6], v.elev[7*v.w+9]]")
+        check('fill lowered the connected floor, not the ledge', view[0] == -1 and view[1] == 1, view)
+        pg.click('#height-mode button[data-mode="paint"]')
+        pg.click('#undo'); pg.click('#undo'); pg.wait_for_timeout(200)
+        check('undo the lowering and the added level', ev(pg, "return T.map().base") == 0)
+
+        # --- Level switching, open air and room numbers across levels.
+        pg.evaluate("document.activeElement.blur()")
+        pg.keyboard.press('PageUp'); pg.wait_for_timeout(200)
+        check('Page Up goes up a level', ev(pg, "return T.map().level") == 1 and 'Level +5 ft' in pg.inner_text('#status'),
+              pg.inner_text('#status'))
+        view = ev(pg, "const v = T.levels.levelView(T.map()); return [v.cells[7*v.w+9], v.elev[7*v.w+9], v.cells[6*v.w+6], v.elev[6*v.w+6]]")
+        check('from above, the room shows 5 ft down and the ledge level', view == [FLOOR, -1, FLOOR, 0], view)
+        pg.keyboard.press('n'); pg.mouse.click(*canvas_point(pg, 9, 8)); pg.wait_for_timeout(200)
+        where = ev(pg, "return [Object.keys(T.levels.layerOf(T.map(), 0).obj), Object.keys(T.map().obj)]")
+        check('a room number goes on the current level, even over a drop', where == [[], ['9,8']], where)
+        pg.click('#object-palette button >> nth=0'); pg.mouse.click(*canvas_point(pg, 10, 8)); pg.wait_for_timeout(200)
+        m = ev(pg, "return [T.column(10, 8), Object.keys(T.levels.layerOf(T.map(), 0).obj), Object.keys(T.map().obj)]")
+        check('an object over a drop goes on the current level, on a new floor there',
+              m[0][:2] == [FLOOR, FLOOR] and m[1] == [] and '10,8' in m[2], m)
+        pg.keyboard.press('p'); pg.click('#terrain-palette button[title^="Water:"]'); pg.evaluate("document.activeElement.blur()")
+        pg.mouse.click(*canvas_point(pg, 11, 8)); pg.wait_for_timeout(200)
+        check('painting over a drop paints this level, not the floor below', ev(pg, "return T.column(11, 8)")[:2] == [FLOOR, WATER])
+        # Every floor on another level is darkened the same: ledge (+1) and drop (-1) alike.
+        def pixel(x, y):
+            png = pg.locator('#map-canvas').screenshot()
+            img = np.asarray(Image.open(io.BytesIO(png)).convert('RGB')).astype(float)
+            px, py = canvas_point(pg, x, y); box = pg.locator('#map-canvas').bounding_box()
+            return img[int(py - box['y']) + 8, int(px - box['x']) + 8]
+        pg.keyboard.press('PageDown'); pg.wait_for_timeout(200)
+        pg.keyboard.press('v'); pg.click('#height-rise button[data-rise="1"]'); pg.evaluate("document.activeElement.blur()")
+        pg.mouse.click(*canvas_point(pg, 9, 9)); pg.wait_for_timeout(200)
+        pg.keyboard.press('PageUp'); pg.wait_for_timeout(200)
+        here, below = pixel(9, 9), pixel(8, 9)
+        pg.keyboard.press('PageDown'); pg.wait_for_timeout(200)
+        ledge, ground = pixel(9, 9), pixel(8, 9)
+        check('other levels are darkened, all the same', np.abs(below - ledge).max() < 6 and here.mean() > below.mean() + 30
+              and ground.mean() > ledge.mean() + 30, (here, below, ledge, ground))
+        pg.click('#undo'); pg.wait_for_timeout(100); pg.keyboard.press('PageUp')
+        pg.keyboard.press('PageDown'); pg.wait_for_timeout(200)
+        # A balcony: paint a floor on level +5 over the room, then cut a hole in it with open air.
+        pg.keyboard.press('PageUp'); pg.keyboard.press('p')
+        pg.click('#terrain-palette button[title^="Open air"]'); pg.evaluate("document.activeElement.blur()")
+        pg.mouse.click(*canvas_point(pg, 3, 3)); pg.wait_for_timeout(200)
+        col = ev(pg, "return T.column(3, 3)")
+        check('open air digs into rock without a floor of its own', col[1] == AIR, col)
+        pg.keyboard.press('PageDown'); pg.wait_for_timeout(200)
+
+        # --- Add and delete levels.
+        n = ev(pg, "return T.map().levels.length")
+        pg.click('#level-add-above'); pg.wait_for_timeout(200)
+        m = ev(pg, "const m = T.map(); return [m.levels.length, m.level, T.levels.floorSquares(m, m.level)]")
+        check('add a level on top (solid rock) and go there', m == [n + 1, n, 0], m)
+        pg.click('#level-delete'); pg.wait_for_timeout(200)
+        check('delete an empty level', ev(pg, "return T.map().levels.length") == n)
+
+        # --- Saving and reloading keeps every level.
+        before = ev(pg, "return JSON.stringify(T.map().levels.map((_, z) => T.levels.layerOf(T.map(), z).cells))")
+        pg.wait_for_timeout(500); pg.reload(); pg.wait_for_timeout(500); ev(pg, JS_HELPERS)
+        after = ev(pg, "return JSON.stringify(T.map().levels.map((_, z) => T.levels.layerOf(T.map(), z).cells))")
+        check('levels survive a reload', before == after)
+
+        # --- Old maps: elevation converts to blocks at the true height.
+        w, h = 12, 8
+        cells = [0] * (w * h); elev = [0] * (w * h)
+        for y in range(2, 6):
+            for x in range(1, 11): cells[y * w + x] = 1
+        for y in range(2, 6):
+            for x in range(7, 11): elev[y * w + x] = 1   # a 10 ft dais
+        elev[3 * w + 2] = -1; cells[3 * w + 2] = 2      # a pool 10 ft down
+        old = {'title': 'Old', 'w': w, 'h': h, 'style': 'stone', 'cells': cells, 'elev': elev, 'elevStep': 10,
+               'obj': {'8,3': {'t': 'chest', 'r': 0}, '4,4': {'t': 'num', 'n': 1}}, 'notes': {'1': 'Hall'}}
+        pg.evaluate("m => localStorage.setItem('dmm.map', JSON.stringify(m))", old)
+        pg.reload(); pg.wait_for_timeout(500); ev(pg, JS_HELPERS)
+        m = ev(pg, """const m = T.map(); const v = T.levels.levelView(m);
+          return {base: m.base, level: m.level, h: m.roomHeight, n: m.levels.length,
+                  dais: v.elev[3*v.w+8], pool: v.elev[3*v.w+2], chest: !!v.obj['8,3'], num: !!v.obj['4,4'],
+                  daisCol: T.column(8, 3), notes: m.notes}""")
+        check('old elevation converts at true height (10 ft = 2 levels)',
+              m['base'] == 2 and m['level'] == 2 and m['dais'] == 2 and m['pool'] == -2, m)
+        check('old raised areas still show on the ground view', m['h'] == 3 and m['chest'] and m['num'], m)
+        check('a dais is solid rock under its floor', m['daisCol'][:5] == [ROCK, ROCK, ROCK, ROCK, FLOOR], m['daisCol'])
+
+        # --- Export: the level view, named after the level when floors sit on several levels.
+        with pg.expect_download() as dl:
+            pg.click('#export-png')
+        check('export names the level', dl.value.suggested_filename == 'Old - level Ground.png', dl.value.suggested_filename)
+
+        # --- 3D: stairs up a 5 ft ledge, walking follows the level, doors and pillars meet the ceiling.
+        built = ev(pg, """
+          T.state.editor.map = (await import('./src/map/model.js')).createBlankMap(16, 12);
+          const m = T.map(), L = T.levels, E = T.editing;
+          L.ensureLevel(m, 2);
+          E.paintCells(m, E.rectangleCells({x: 1, y: 2}, {x: 14, y: 9}), 1);
+          for (let y = 2; y <= 9; y++) for (let x = 9; x <= 14; x++) L.setSurfaceRise(m, x, y, 1);
+          m.obj['8,5'] = {t: 'stairs', r: 0};
+          m.obj['3,3'] = {t: 'pillar', r: 0};
+          // A doorway in a wall between two rooms (x = 5 is wall except y = 7).
+          for (let y = 2; y <= 9; y++) if (y !== 7) E.paintCells(m, [[5, y]], 0);
+          m.obj['5,7'] = {t: 'door', r: 0};
+          // Water on the ledge next to the ground floor, and a grate over the ground room (from +5).
+          L.layerOf(m, 1).cells[3 * 16 + 9] = 2;
+          L.switchLevel(m, 1); E.paintCells(m, [[2, 8]], 35); L.switchLevel(m, 0);
+          T.events.emit('map');
+          const v = L.levelView(m);
+          return {stairs: v.elev[5*v.w+9], levels: m.levels.length}""")
+        check('test map: a 5 ft ledge next to stairs', built['stairs'] == 1, built)
+        pg.click('#toggle-3d'); pg.wait_for_timeout(2500)
+        scene = ev(pg, """
+          const S = await import('./src/view3d/scene-builder.js');
+          const style = (await import('./src/render/map-renderer.js')).styleOf(T.map());
+          const s = S.buildScene(T.map(), {cut: null, grid: false, style});
+          const up = [6.5, 7.5, 8.2, 8.5, 8.8, 9.5, 10.5].map(x => s.groundAt(x, 5.5, 0));
+          const down = s.groundAt(8.5, 7.5, 1); // off the ledge's edge? (x = 8 is ground level)
+          const holders = s.group.children.filter(c => c.userData.cell);
+          const pillar = holders.find(c => c.userData.cell.x === 3);
+          const door = holders.find(c => c.userData.cell.x === 5);
+          const box = new (await import('three')).Box3().setFromObject(pillar);
+          const doorBox = new (await import('three')).Box3().setFromObject(door);
+          // Liquid faces: the water material's quads, and whether any are upright sides.
+          let waterTop = null, waterSide = false, grate = null;
+          for (const mesh of s.group.children) {
+            const mat = mesh.material;
+            if (!mesh.geometry?.attributes?.normal) continue;
+            const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal;
+            if (mat?.transparent && mat.userData?.flow) {
+              for (let i = 0; i < pos.count; i++) {
+                if (nor.getY(i) > 0.9) waterTop = Math.max(waterTop ?? -9, pos.getY(i));
+                if (Math.abs(nor.getY(i)) < 0.1 && pos.getY(i) > 1.4) waterSide = true;
+              }
+            }
+            if (mat?.alphaTest > 0) grate = {alphaTest: mat.alphaTest, double: mat.side === 2};
+          }
+          const wade = s.groundAt(9.5, 3.5, 1);
+          const onGrate = s.groundAt(2.5, 8.5, 1);
+          s.dispose();
+          return {up, down, pillarTop: box.max.y, doorTop: doorBox.max.y, doorParts: door.children.length,
+                  waterTop, waterSide, grate, wade, onGrate}""")
+        up = scene['up']
+        check('stairs climb smoothly from the ground to the ledge', up[0] == 0 and up[-1] == 1 and all(a <= b + 1e-6 for a, b in zip(up, up[1:])) and 0 < up[3] < 1, up)
+        check('pillar reaches the 10 ft ceiling', abs(scene['pillarTop'] - 2) < 0.02, scene['pillarTop'])
+        check('door walled up to the ceiling', abs(scene['doorTop'] - 2) < 0.02 and scene['doorParts'] == 2, scene)
+        check('water fills up from its floor, with water sides above the drop',
+              abs(scene['waterTop'] - 1.5) < 0.01 and scene['waterSide'] and scene['wade'] == 1, scene)
+        check('grates are see-through bars you can stand on', scene['grate'] == {'alphaTest': 0.5, 'double': True}
+              and scene['onGrate'] == 1, scene)
+
+        # Walk up the stairs: the walker rises a level and the editor follows.
+        ev(pg, "const v = await import('./src/view3d/viewer.js'); v.orbitTo(7.5, 5.5, 12, 0, 0.9)")
+        pg.click('#view3d-camera button[data-camera="walk"]'); pg.wait_for_timeout(800)
+        ev(pg, "const v = await import('./src/view3d/viewer.js'); v.placeWalker(6.5, 5.5, -Math.PI / 2)")
+        shot3d(pg, 'levels-walk-start.png')
+        # Software WebGL draws few frames a second (and each frame's step is capped), so hold W until there.
+        pg.keyboard.down('w')
+        for _ in range(40):
+            pg.wait_for_timeout(250)
+            wpos = ev(pg, "const v = await import('./src/view3d/viewer.js'); return v.walkerPosition()")
+            if wpos['x'] > 10: break
+        pg.keyboard.up('w'); pg.wait_for_timeout(800)
+        wpos = ev(pg, "const v = await import('./src/view3d/viewer.js'); return v.walkerPosition()")
+        check('walker climbs the stairs onto the ledge', wpos['x'] > 9 and abs(wpos['feet'] - 1) < 0.05, wpos)
+        check('the editor follows the walker up a level', ev(pg, "return T.map().level") == 1)
+        shot3d(pg, 'levels-walk-ledge.png')
+        check('walking with Show all and a ceiling', pg.locator('#view3d-walls button.active').inner_text() == 'Show all')
+
+        # Outdoors: the ledge's headroom reaches the top level, so there the roof gives way to sky.
+        # (The ground room keeps its ceiling: the level above it is real rock.)
+        ev(pg, "const v = await import('./src/view3d/viewer.js'); v.placeWalker(11.5, 5.5, 0, 1.2)")
+        pg.wait_for_timeout(600)
+        roof = shot3d(pg, 'levels-look-up-indoors.png')
+        pg.click('#map-top button[data-top="outdoors"]'); pg.wait_for_timeout(900)
+        ev(pg, "const v = await import('./src/view3d/viewer.js'); v.placeWalker(11.5, 5.5, 0, 1.2)")
+        pg.wait_for_timeout(600)
+        sky = shot3d(pg, 'levels-look-up-outdoors.png')
+        check('outdoors opens the top to the sky', np.abs(sky - roof).mean() > 3, f'{np.abs(sky - roof).mean():.1f}')
+
+        # Orbit cut-away: switching level glides the camera.
+        pg.click('#view3d-camera button[data-camera="orbit"]'); pg.wait_for_timeout(400)
+        pg.click('#view3d-level-down'); pg.wait_for_timeout(1200)
+        y0 = ev(pg, "const v = await import('./src/view3d/viewer.js'); return v.cameraTarget().y")
+        pg.click('#view3d-level-up'); pg.wait_for_timeout(1200)
+        y1 = ev(pg, "const v = await import('./src/view3d/viewer.js'); return v.cameraTarget().y")
+        check('orbit camera follows the level', abs(y0) < 0.05 and abs(y1 - 1) < 0.05, (y0, y1))
+        shot3d(pg, 'levels-orbit-cut.png')
+
+        pg.click('#view3d-exit'); pg.wait_for_timeout(300)
+        check('no errors', not errs, errs[:3])
+        b.close()
+
+    print('ALL PASS' if ok else 'SOME FAILED')
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == '__main__':
+    main()

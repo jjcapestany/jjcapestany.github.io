@@ -5,6 +5,7 @@ import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
 import { recordUndo } from "../app/history.js";
 import { cellKey } from "../map/model.js";
+import { objectsAt } from "../map/editing.js";
 import { byId, createElement } from "./dom.js";
 
 const overlay = byId("dialog-overlay");
@@ -29,14 +30,14 @@ export const dialogButtons = (buttons) => createElement("div", { className: "row
 
 /** Asks for a map label at a square; an empty label removes it. */
 export function showLabelDialog(at) {
-  const { map } = editor;
+  const obj = objectsAt(editor.map, at);
   const key = cellKey(at.x, at.y);
-  const existing = map.obj[key]?.t === TEXT_LABEL ? map.obj[key].text : "";
+  const existing = obj[key]?.t === TEXT_LABEL ? obj[key].text : "";
 
   const setLabel = (text) => {
     recordUndo();
-    if (text) map.obj[key] = { t: TEXT_LABEL, text };
-    else delete map.obj[key];
+    if (text) obj[key] = { t: TEXT_LABEL, text };
+    else delete obj[key];
     closeDialog();
     emit("map");
   };

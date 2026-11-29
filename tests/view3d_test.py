@@ -67,7 +67,7 @@ def main():
         check('no errors with every terrain and object', not errs, errs[:3])
 
         # Low walls, then edit a blank map from the 3D view. Screen centre looks at the map centre.
-        pg.click('#view3d-walls button[data-walls="low"]')
+        pg.click('#view3d-walls button[data-walls="cut"]')
         pg.click('#new-map'); pg.wait_for_timeout(300); pg.click('#view3d-reset'); pg.wait_for_timeout(800)
         box = pg.locator('#view3d-canvas').bounding_box()
         cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2

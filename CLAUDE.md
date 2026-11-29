@@ -17,16 +17,50 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - `npm run lint` (ESLint) and `npm run format` (Prettier, width 110) before committing.
 - Browser tests (Python + Playwright, they start their own local server):
   `python tests/browser_test.py` (auto-build accuracy), `python tests/features_test.py [shots_dir]`
-  (auto style, tinted floors, Tidy edges + undo, elevation, object previews), `python tests/download_test.py` (Save/Export),
-  `python tests/view3d_test.py [shots_dir]` (3D view: every terrain/object renders, editing, walking; software WebGL).
+  (auto style, tinted floors, Tidy edges + undo, Height tool, object previews), `python tests/download_test.py`
+  (Save/Export), `python tests/view3d_test.py [shots_dir]` (3D view: every terrain/object renders, editing, walking;
+  software WebGL), `python tests/levels_test.py [shots_dir]` (levels: carving, edits on the current level only,
+  no automatic levels, Height tool, open air, 2D darkening, liquids filling up, grates, level
+  switching, old-map conversion, export; 3D stairs walking, doors/pillars fitting the ceiling, indoors/outdoors).
   Setup: `pip install playwright numpy pillow scipy && playwright install chromium`.
 
 ## Compatibility rules (saved maps and autosaves depend on these)
 - A map cell stores an index into `TERRAINS` (`src/data/terrain.js`): never reorder or remove entries, only append.
   Rapids (24) is `hidden`: not in the palette, `sanitizeMap` turns it into Water.
-- Map style keys, object keys and the map JSON shape (`title,w,h,style,cells,elev,elevStep,obj,notes,sample`, see
-  `src/map/model.js`) are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm` (`src/app/storage.js`).
-- Treat loaded JSON as untrusted: everything goes through `sanitizeMap`. Maps without `elev` load as flat ground.
+- Map style keys, object keys and the map JSON shape (`title,w,h,style,levels,level,cells,obj,base,roomHeight,top,
+  notes,sample`, see `src/map/model.js`) are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm`
+  (`src/app/storage.js`).
+- Treat loaded JSON as untrusted: everything goes through `sanitizeMap`. Maps saved before levels (one grid with
+  `elev`/`elevStep`, or no `elev` at all) are converted by `levelsFromFlat` at their true heights.
+
+## Levels (`src/map/levels.js`, `src/ui/levels-panel.js`) — this replaced the old per-square elevation
+- Minecraft-style: the map is a stack of 5 ft levels (max 16, and w·h·levels ≤ 600k). Every square of every level
+  is ROCK (solid block), AIR (Open air, terrain 38: no floor, drops to the level below) or a floor terrain. Below
+  level 0 is solid; above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). New levels are rock.
+- The user's rules: **edits only change the level being edited** (2D and 3D), and **levels are only created when the
+  user adds them** (Add level on top / below). Nothing else may call `ensureLevel` (the sample map does, at setup).
+- The world is rock you carve: `paintSquare` paints the square *on the current level*. Floor on rock digs it out
+  plus up to `roomHeight` levels of open air above, within the existing levels (`carveAbove`); floor on open air
+  makes a floor on this level (a bridge or filled-in drop); rock fills the square and refills its headroom
+  (`refillAbove`). Every editing path (brush, shapes, fill, tidy, auto-build, 3D) uses it. Fill floods the
+  current level's own squares of the same terrain.
+- Storage: the current level's data is the top-level `cells`/`obj` (so single-grid code works); other levels are
+  `levels[z] = {cells, obj}` and the current slot is `{}`. Use `layerOf`/`cellAt`, never `levels[z]` directly.
+  `switchLevel` swaps. `ensureLevel` can add levels *below*, which shifts indexes and bumps `base` (the ground
+  level's index; labels and 3D world heights are relative to it). Resizes must call `resizeStoredLevels`.
+- 2D view of a level (`levelView` / `surfaceAt`): a cutaway at room height, returned as an old-style flat map
+  (`cells` = terrain seen, `elev` = rise in levels, `obj` = objects on what is seen, `elevStep` 5), so
+  `src/render/` and `orientation.js` work on it unchanged. Open air shows the floor below as sunken (any depth);
+  rock with a floor on it less than `roomHeight` up shows as a raised ledge; taller is wall. Old maps get a
+  bigger `roomHeight` so their raised areas still show on the ground level.
+- Height tool (V, `setSurfaceRise`): moves a floor to −2..+2 levels from the current one (paint or fill), rock
+  under it, open air over it; the floor or its destination must be on the current level. When the destination
+  level doesn't exist it does nothing and the editor says to add one.
+- Objects, room numbers and labels go on the current level only (`objectsAt` = `map.obj`); stamping an object
+  where this level has no floor (rock, or a drop) makes a floor there first.
+- Room numbers count across all levels; switching levels is not an undo step (snapshots include `level`).
+- Page Up/Down switch levels. Export PNG is the current level's view, named "Title - level +10 ft.png" when floors
+  sit on more than one level.
 
 ## Object rotation (`src/map/orientation.js`)
 - Every object stores `r` = quarter turns clockwise (0-3). Stamping the same object again adds one (full circle
@@ -35,30 +69,31 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
   for stairs/ramps, the cliff they touch; user turns add on top. Painters draw one base orientation (east-west);
   `drawObject` rotates the canvas. The secret door's "S" always stays upright.
 
-## Elevation
-- Per-square level `elev` (−2..+3, open squares only; rock is always 0) and `elevStep` feet per level (10 or 5).
-- Elevation tool (V): paint with the brush, or fill the connected area at the clicked square's height.
-- Drawing (`src/render/elevation.js`): raised squares shaded lighter, sunken darker (barely visible on white
-  floors, by design the cliffs carry it); cliff lines between open squares of different height with ticks on the low
-  side (longer for bigger drops). No height numbers on the map (the user doesn't want them); the editor
-  status bar shows a square's height.
-- Stairs and Ramp (`CLIMBING_OBJECTS`) remove the cliff line across their walking direction. They face the one axis
-  where the height changes next to them (else the corridor rule). The ramp is a stairs-style square with an upright side-view wedge (rises toward the high side on east-west ramps).
-- The user exports to D&D Beyond's VTT, so elevation must read from the PNG alone.
+## Cliffs and stairs in 2D (`src/render/elevation.js`)
+- Drawn from the level view's `elev`: every floor not on the current level (drops and ledges alike) gets the
+  same dark shade, over its terrain and objects, so the level being edited stands out (export too); cliff lines
+  between open squares of different height with ticks on the low side (longer for bigger drops, capped at 4
+  levels). No height numbers on the map (the user doesn't want
+  them); the status bar shows the level and a square's rise.
+- Stairs and Ramp (`CLIMBING_OBJECTS`) remove the cliff line across their walking direction and climb one level.
+  They face the one axis where the height changes next to them (else the corridor rule). The ramp is a
+  stairs-style square with an upright side-view wedge (rises toward the high side on east-west ramps).
+- The user exports to D&D Beyond's VTT, so heights must read from the PNG alone.
 
 ## Code layout
 - `index.html` markup only; `styles.css`; `src/main.js` entry point wiring modules through events.
 - `src/data/` tables: terrains, map styles, objects, style-matching keywords.
-- `src/map/` pure map logic (no DOM): `model.js` (create/serialize/sanitize/resize), `editing.js` (brush, shapes,
-  fill, objects, room numbers), `tidy.js`, `grid.js` (regions, growth, lines), `sample.js`.
+- `src/map/` pure map logic (no DOM): `model.js` (create/serialize/sanitize/resize), `levels.js` (levels,
+  carving, level view, Height tool, old-map conversion), `editing.js` (brush, shapes, fill, objects, room numbers),
+  `tidy.js`, `grid.js` (regions, growth, lines), `sample.js`.
 - `src/render/` canvas drawing: `terrain.js` (one painter per pattern), `objects.js` (one painter per object),
   `map-renderer.js` (layers: rock, hatch, terrain, floor grid, walls, objects, labels).
 - `src/autobuild/` screenshot → map, no UI: `image-sampling.js`, `classify.js`, `style-picker.js`.
 - `src/app/` shared state (`state.js`), undo (`history.js`), `events.js` ("map", "history", "tool"), `storage.js`.
 - `src/ui/` DOM: tools, canvas view, pointer/keyboard, palettes, room key, dialogs, files, map controls,
-  screenshot overlay, auto-build panel. Any manual edit calls `finishAutoBuild()` first.
+  levels panel, screenshot overlay, auto-build panel. Any manual edit calls `finishAutoBuild()` first.
 - Save/Export use claude.ai's `downloads` capability when present, else a Blob download, else a dialog.
-- 2D drawing is cached (`src/ui/canvas-view.js`): the map is painted once into an offscreen image (power-of-two
+- 2D drawing is cached (`src/ui/canvas-view.js`): the current level's view (`currentView()`) is painted once into an offscreen image (power-of-two
   scale, max 8192 px a side / 32 Mpx) and frames just copy it plus overlays. The "map" event repaints it all;
   brush strokes mid-drag call `invalidateSquares` to repaint only what they touched. Anything that changes the map
   without emitting "map" must invalidate it too, or the 2D view goes stale. Zoomed in past the image limit,
@@ -98,14 +133,28 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
   (`textures.js`: flagstones, planks, liquids, lava...; colour + bump + glow maps, no image files), PBR materials
   per terrain tinted by the map style (`materials.js`), shadowed key light, flickering point lights from braziers,
   portals, candles and lava pools (fixed pool of 12 to avoid shader recompiles), a torch in walk mode.
-- Geometry (`scene-builder.js`): 1 unit = 1 square, map y = world z. Each square has a top height (elevation
-  `level * elevStep / 5`, liquids/pits sunk per recipe `sink`, rock at wall height); vertical faces fill every
-  height difference. Quads merge per material; a 150×150 map rebuilds in ~50 ms, so the scene simply rebuilds on
-  every "map" event and during brush strokes. Stairs/ramps become steps/slopes between the heights along their walk
-  axis (`walkAxis`). Objects are primitive models in `objects3d.js`, turned by `objectPose`.
-- Cameras: Orbit (right-drag turn, middle-drag pan, wheel zoom, WASD move) and Walk (first person, WASD, Shift runs,
-  climbs at most 5 ft without stairs). Walls Full/Low is remembered per camera (orbit low, walk full).
+- Geometry (`scene-builder.js`): 1 unit = 1 square = 5 ft = one level, map y = world z, level z spans heights
+  z..z+1 (the viewer shifts the group down by `base`, so ground is world 0). Rock squares are cubes with faces where
+  they meet open space (walls in rock material, cut tops, ceilings underneath); floors sit on the cube below.
+  Liquids build *up* like a water block: they fill `depth` (recipe) above their floor (deep water 0.92 fills the
+  level, water 0.5, shallow 0.15) with liquid sides wherever the neighbour is lower. Pits sink into the cube below
+  (recipe `sink`, limited by the rock under them) with hollow walls. Grates (`see`) are alpha-cut bars (the height
+  map is the alpha map) over a hollow, or straight over the level below. Other floors over open space are slabs;
+  open air over rock is plain floor; bedrock below level 0; indoors adds a roof over the top level. Quads merge per
+  material and the scene rebuilds on every "map" event and during brush strokes. Stairs/ramps become steps/slopes
+  up one level along their walk axis (`walkAxis` on the level view). Objects are primitive models in
+  `objects3d.js`, turned by `objectPose`, then fitted to their headroom (`fitObject`): pillars and low bars reach
+  the ceiling, doors and secret doors get wall above them up to the lower of the ceiling and the walls beside
+  them, anything too tall shrinks.
+- `groundAt(px, pz, feet)`: per square, the floors you could stand on and the solid spans; it returns the highest
+  floor at most one level above your feet with `BODY_HEIGHT` of clearance (so you step up 5 ft, climb stairs,
+  fall down drops, and can't walk through ceilings).
+- Cameras: Orbit (right-drag turn, middle-drag pan, wheel zoom, WASD move) and Walk (first person, WASD, Shift runs).
+  "Cut away above" (orbit default) hides everything above the current level; "Show all" (walk default) shows every
+  level and the roof. Changing level glides the orbit camera; in walk mode the editor's level follows the walker.
+  Point lights go to lights on and next to the current level.
 - Editing reuses `brushStrokeFor` / `clickActionFor` / `removeObjectAt` from `src/ui/pointer.js`, with normal undo.
+  Edits always go to the current level, whatever is clicked (walking onto another level makes it current).
   Room numbers, labels and screenshot moving stay 2D-only.
 
 ## How the user plays

@@ -294,6 +294,13 @@ export const TERRAINS = [
     marks: ["#c4921a", "#000"],
     note: "Holy ground: radiant effects",
   },
+  {
+    // A square with no floor of its own: you see (and fall) down to the level below.
+    name: "Open air",
+    group: "Basic",
+    pattern: "air",
+    note: "Open air: no floor here, it drops to the level below",
+  },
 ];
 
 export const TERRAIN_GROUPS = [
@@ -313,3 +320,5 @@ export const WATER = 2;
 export const LAVA = 3;
 export const PIT = 4;
 export const RUBBLE = 5;
+/** No floor: open down to the level below (see src/map/levels.js). */
+export const AIR = 38;

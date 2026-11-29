@@ -9,11 +9,12 @@
  */
 import { CELL } from "../constants.js";
 import { on } from "../app/events.js";
-import { TERRAINS, FLOOR } from "../data/terrain.js";
+import { TERRAINS, FLOOR, ROCK } from "../data/terrain.js";
 import { editor, view, reference, ZOOM_LIMITS } from "../app/state.js";
-import { inBounds, terrainAt, elevationAt, formatElevation } from "../map/model.js";
+import { inBounds } from "../map/model.js";
 import { clamp } from "../map/grid.js";
 import { brushCells } from "../map/editing.js";
+import { levelView, surfaceAt, levelLabel, levelCount, formatRise } from "../map/levels.js";
 import { drawMap, styleOf } from "../render/map-renderer.js";
 import { byId } from "./dom.js";
 import { shapeCells, hoverSize, isNavigationTool } from "./tools.js";
@@ -61,6 +62,8 @@ const REPAINT_MARGIN = 2;
 
 const mapImage = {
   canvas: document.createElement("canvas"),
+  /** The level view the image shows (see levelView); null when the map changed. */
+  view: null,
   map: null,
   scale: 0,
   /** null = up to date, "all", or an area of squares { x0, y0, x1, y1 } to repaint. */
@@ -70,10 +73,12 @@ const mapImage = {
 /** Marks the whole map image for repainting. */
 export function invalidateMapImage() {
   mapImage.stale = "all";
+  mapImage.view = null;
 }
 
 /** Marks the squares between a and b (inclusive, grown by `size`) for repainting. */
 export function invalidateSquares(a, b, size = 1) {
+  mapImage.view = null;
   if (mapImage.stale === "all") return;
   const area = {
     x0: Math.min(a.x, b.x) - size,
@@ -108,15 +113,26 @@ const clampArea = (map, a) => ({
   y1: Math.min(map.h, a.y1),
 });
 
+/** The current level as a flat map (what the 2D map shows), rebuilt after any change. */
+export function currentView() {
+  const { map } = editor;
+  if (!mapImage.view || mapImage.view.source !== map || mapImage.view.level !== map.level) {
+    mapImage.view = levelView(map, map.level);
+    mapImage.view.source = map;
+  }
+  return mapImage.view;
+}
+
 function updateMapImage(map, scale) {
   const image = mapImage.canvas;
   const g = image.getContext("2d");
   if (mapImage.map !== map || mapImage.scale !== scale) mapImage.stale = "all";
+  const flat = currentView();
   if (mapImage.stale === "all") {
     image.width = Math.ceil(map.w * CELL * scale);
     image.height = Math.ceil(map.h * CELL * scale);
     g.setTransform(scale, 0, 0, scale, 0, 0);
-    drawMap(g, map);
+    drawMap(g, flat);
   } else if (mapImage.stale) {
     const area = clampArea(map, mapImage.stale);
     const m = REPAINT_MARGIN;
@@ -127,7 +143,7 @@ function updateMapImage(map, scale) {
     g.clip();
     drawMap(
       g,
-      map,
+      flat,
       styleOf(map),
       clampArea(map, { x0: area.x0 - m, y0: area.y0 - m, x1: area.x1 + m, y1: area.y1 + m }),
     );
@@ -164,7 +180,7 @@ function render() {
     // Zoomed in too far for an image of the whole map: few squares are on screen, draw just those.
     // The image is no longer kept in step, so start over when zooming back out.
     mapImage.stale = "all";
-    drawMap(ctx, map, styleOf(map), visibleArea(map));
+    drawMap(ctx, currentView(), styleOf(map), visibleArea(map));
   }
   drawOverlays();
 }
@@ -184,14 +200,15 @@ export function updateStatus() {
   const { map, hover } = editor;
   let square = "";
   if (hover && inBounds(map, hover.x, hover.y)) {
-    const terrain = terrainAt(map, hover.x, hover.y);
+    const surface = surfaceAt(map, hover.x, hover.y, map.level);
+    const { terrain, rise } = surface;
     const note = terrain > FLOOR ? `${TERRAINS[terrain].note} · ` : "";
-    const level = elevationAt(map, hover.x, hover.y);
-    const height = level ? `Height ${formatElevation(map, level)} · ` : "";
+    const height = terrain !== ROCK && rise ? `${rise > 0 ? "Up" : "Down"} ${formatRise(rise)} · ` : "";
     square = `Square ${hover.x + 1}, ${hover.y + 1} · ${height}${note}`;
   }
+  const level = `Level ${levelLabel(map)} (${map.level + 1}/${levelCount(map)}) · `;
   byId("status").textContent =
-    `${square}${map.w}×${map.h} (${map.w * 5}×${map.h * 5} ft) · ${Math.round(view.z * 100)}%`;
+    `${level}${square}${map.w}×${map.h} (${map.w * 5}×${map.h * 5} ft) · ${Math.round(view.z * 100)}%`;
 }
 
 /** Grid square under a point given in canvas CSS pixels. */

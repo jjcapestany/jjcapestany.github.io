@@ -12,6 +12,7 @@ import { emit } from "../app/events.js";
 import { recordUndo, dropLastUndo, snapshot } from "../app/history.js";
 import { deserializeMap, parseCellKey, inBounds } from "../map/model.js";
 import { clamp } from "../map/grid.js";
+import { resizeStoredLevels, carveAbove, refillAbove, isFloorTerrain } from "../map/levels.js";
 import { sampleImage, guessSettings, rowsFor } from "../autobuild/image-sampling.js";
 import { classify } from "../autobuild/classify.js";
 import { pickStyle } from "../autobuild/style-picker.js";
@@ -87,14 +88,22 @@ function rebuild() {
     style = pick.style;
     session.styleReason = pick.reason;
   }
+  const oldSize = [map.w, map.h];
   Object.assign(map, {
     w: sample.width,
     h: sample.height,
     cells,
-    elev: new Array(cells.length).fill(0),
     style,
     title: editor.map.title,
   });
+  resizeStoredLevels(map, ...oldSize);
+  // The screenshot is traced on the current level: open headroom over its floors, close it elsewhere.
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      if (isFloorTerrain(cells[y * map.w + x])) carveAbove(map, x, y, map.level);
+      else refillAbove(map, x, y, map.level);
+    }
+  }
   if (session.clearObjects) {
     map.obj = {};
     map.notes = {};

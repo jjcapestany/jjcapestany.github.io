@@ -394,6 +394,20 @@ const TERRAIN_PATTERNS = {
     }
     ctx.stroke();
   },
+  // Open air only appears in the palette (the map shows whatever is below it): a drop with an arrow.
+  air(ctx, { px, py }) {
+    ctx.fillStyle = "rgba(0,0,0,.55)";
+    ctx.fillRect(px + 3, py + 3, CELL - 6, CELL - 6);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(px + CELL / 2, py + 8);
+    ctx.lineTo(px + CELL / 2, py + CELL - 9);
+    ctx.moveTo(px + CELL / 2 - 5, py + CELL - 14);
+    ctx.lineTo(px + CELL / 2, py + CELL - 9);
+    ctx.lineTo(px + CELL / 2 + 5, py + CELL - 14);
+    ctx.stroke();
+  },
   rune(ctx, { px, py, hash }) {
     {
       const cx = px + CELL / 2,

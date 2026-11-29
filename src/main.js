@@ -18,8 +18,8 @@ import { initMapControls, syncMapControls, syncUndoButtons } from "./ui/map-cont
 import { initScreenshotControls, restoreSavedScreenshot } from "./ui/screenshot.js";
 import { initAutobuildPanel, syncControls as syncAutobuildControls } from "./ui/autobuild-panel.js";
 import { initPointer } from "./ui/pointer.js";
-import { initElevationPanel, syncElevationControls } from "./ui/elevation-panel.js";
 import { initViewSwitch } from "./ui/view-switch.js";
+import { initLevelsPanel, syncLevelControls } from "./ui/levels-panel.js";
 
 const saveSoon = () => autosaveMap(snapshot);
 
@@ -42,13 +42,13 @@ on("map", () => {
   syncUndoButtons();
   refreshStyleDependentUi();
   syncAutobuildControls();
-  syncElevationControls();
+  syncLevelControls();
   updateStatus();
 });
 on("history", syncUndoButtons);
 on("tool", () => {
   renderPalettes();
-  syncElevationControls();
+  syncLevelControls();
   requestRedraw();
 });
 
@@ -60,14 +60,14 @@ initMapControls(saveSoon);
 initScreenshotControls();
 initAutobuildPanel();
 initPointer();
-initElevationPanel();
 initViewSwitch();
+initLevelsPanel();
 
 syncMapControls();
 syncUndoButtons();
 refreshStyleDependentUi();
 renderRoomKey(saveSoon);
-syncElevationControls();
+syncLevelControls();
 setTool("paint");
 setBrush(1);
 syncAutobuildControls();

@@ -1,34 +1,32 @@
 /**
- * Elevation drawing, in the style of printed dungeon maps:
- *  - higher ground is shaded lighter, lower ground darker,
+ * Height drawing, in the style of printed dungeon maps:
+ *  - floors on other levels (seen through open air, or ledges) are all darkened the same, so the
+ *    level being edited stands out,
  *  - a cliff line runs wherever two open squares differ in height, with ticks on the low side
  *    (longer ticks for bigger drops),
  *  - stairs and ramps remove the cliff line across their walking direction, marking a way up.
- * Heights are not written on the map; the editor's status bar shows them.
+ * Heights are not written on the map; the editor's status bar shows them. The map drawn is a flat
+ * view of one level (see levelView in src/map/levels.js), where elev is the rise in 5 ft levels.
  */
 import { CELL } from "../constants.js";
 import { CLIMBING_OBJECTS } from "../data/objects.js";
 import { cellKey, parseCellKey, inBounds, isOpen, elevationAt } from "../map/model.js";
 import { walkAxis } from "../map/orientation.js";
 
-const SHADE_PER_LEVEL = { raised: 0.1, sunken: 0.12 };
-const MAX_SHADE = 0.3;
+/** Darkness over every floor that is not on the current level. */
+const OTHER_LEVEL_SHADE = "rgba(0,0,0,.38)";
 const CLIFF_WIDTH = 2;
 const TICK_SPACING = 6;
 const TICK_LENGTH = 4;
+/** Drops deeper than this (in levels) get no longer ticks. */
+const MAX_TICK_DROP = 4;
 
-/** Lightens raised squares and darkens sunken ones (drawn over terrain, under the grid). */
+/** Darkens every open square whose floor is on another level (drawn over its terrain and objects). */
 export function shadeElevation(ctx, map, area) {
+  ctx.fillStyle = OTHER_LEVEL_SHADE;
   for (let y = area.y0; y < area.y1; y++) {
     for (let x = area.x0; x < area.x1; x++) {
-      const level = elevationAt(map, x, y);
-      if (!level) continue;
-      const alpha = Math.min(
-        MAX_SHADE,
-        Math.abs(level) * (level > 0 ? SHADE_PER_LEVEL.raised : SHADE_PER_LEVEL.sunken),
-      );
-      ctx.fillStyle = level > 0 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`;
-      ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+      if (elevationAt(map, x, y)) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
     }
   }
 }
@@ -52,7 +50,7 @@ function climbingSquares(map) {
 function drawCliff(ctx, x1, y1, x2, y2, nx, ny, drop) {
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
-  const length = TICK_LENGTH + 2 * (drop - 1);
+  const length = TICK_LENGTH + 2 * (Math.min(drop, MAX_TICK_DROP) - 1);
   for (let t = TICK_SPACING / 2 + 1; t < CELL; t += TICK_SPACING) {
     const px = x1 + (x2 - x1) * (t / CELL);
     const py = y1 + (y2 - y1) * (t / CELL);

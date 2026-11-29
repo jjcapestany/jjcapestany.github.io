@@ -13,15 +13,17 @@ import { ROCK } from "../data/terrain.js";
 import { editor, view, reference, ZOOM_LIMITS } from "../app/state.js";
 import { emit } from "../app/events.js";
 import { recordUndo } from "../app/history.js";
-import { cellKey, inBounds, setTerrain } from "../map/model.js";
+import { cellKey, inBounds } from "../map/model.js";
 import { clamp, lineCells } from "../map/grid.js";
 import {
   paintBrush,
-  paintElevation,
-  fillElevation,
+  paintCells,
+  paintHeight,
+  fillHeight,
   floodFill,
   stampObject,
   toggleRoomNumber,
+  objectsAt,
 } from "../map/editing.js";
 import { showToast } from "./dom.js";
 import {
@@ -38,6 +40,7 @@ import { isDialogOpen, closeDialog, showLabelDialog } from "./dialogs.js";
 import { finishAutoBuild, isPickingColour, pickFloorColour } from "./autobuild-panel.js";
 import { saveScreenshotPlacement } from "./screenshot.js";
 import { undoEdit, redoEdit } from "./map-controls.js";
+import { stepLevel } from "./levels-panel.js";
 
 const MOUSE = { left: 0, middle: 1, right: 2 };
 const WHEEL_ZOOM_SPEED = 0.0015;
@@ -63,9 +66,10 @@ function startPinch() {
 /** Removes the object on a square (right-click), with undo. Also used by the 3D view. */
 export function removeObjectAt(at) {
   const key = cellKey(at.x, at.y);
-  if (!editor.map.obj[key]) return;
+  const obj = objectsAt(editor.map, at);
+  if (!obj[key]) return;
   recordUndo();
-  delete editor.map.obj[key];
+  delete obj[key];
   emit("map");
 }
 
@@ -75,16 +79,24 @@ export function brushStrokeFor(tool) {
     const terrain = paintTerrain();
     return (at) => paintBrush(editor.map, at, editor.brush, terrain);
   }
-  if (tool === "elev" && editor.elevationMode === "paint") {
-    const level = editor.elevationLevel;
-    return (at) => paintElevation(editor.map, at, editor.brush, level);
+  if (tool === "elev" && editor.heightMode === "paint") {
+    const rise = editor.heightRise;
+    // Rises are relative to the current level, so passing over a square twice changes nothing.
+    return (at) => paintHeight(editor.map, at, editor.brush, rise) || warnNoLevel(rise);
   }
   return null;
 }
 
+/** The Height tool never adds levels: say so when it needed one. */
+function warnNoLevel(rise) {
+  showToast(
+    rise < 0 ? "No level below this one. Add one below first." : "No level above. Add one on top first.",
+  );
+}
+
 /** Single-click tools that change the map immediately. */
 const CLICK_ACTIONS = {
-  elev: (at) => fillElevation(editor.map, at, editor.elevationLevel),
+  elev: (at) => fillHeight(editor.map, at, editor.heightRise) || warnNoLevel(editor.heightRise),
   fill: (at) => floodFill(editor.map, at, editor.terrain),
   stamp: (at) => stampObject(editor.map, at, editor.stamp),
   num: (at) => toggleRoomNumber(editor.map, at),
@@ -201,7 +213,7 @@ function onPointerUp(event) {
     return;
   }
   if (drag.type === "shape") {
-    for (const [x, y] of shapeCells(drag.from, drag.to)) setTerrain(editor.map, x, y, editor.terrain);
+    paintCells(editor.map, shapeCells(drag.from, drag.to), editor.terrain);
   }
   editor.drag = null;
   if (drag.type === "paint" || drag.type === "shape") {
@@ -232,6 +244,11 @@ function onKeyDown(event) {
     return;
   }
   if (command || event.altKey) return;
+  if (event.key === "PageUp" || event.key === "PageDown") {
+    event.preventDefault();
+    stepLevel(event.key === "PageUp" ? 1 : -1);
+    return;
+  }
   if (event.key === " ") {
     setSpaceHeld(true);
     event.preventDefault();

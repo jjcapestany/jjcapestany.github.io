@@ -4,6 +4,7 @@ import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
 import { recordUndo, snapshot } from "../app/history.js";
 import { sanitizeMap, mapFileName } from "../map/model.js";
+import { levelView, levelLabel, floorSquares, levelCount } from "../map/levels.js";
 import { renderMap, styleOf } from "../render/map-renderer.js";
 import { byId, createElement, showToast } from "./dom.js";
 import { openDialog, closeDialog, dialogButtons } from "./dialogs.js";
@@ -121,7 +122,8 @@ function exportPng() {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  renderMap(canvas.getContext("2d"), map, {
+  // The export is the current level as the 2D map shows it (drops and ledges drawn as cliffs).
+  renderMap(canvas.getContext("2d"), levelView(map), {
     width: canvas.width,
     height: canvas.height,
     scale,
@@ -129,7 +131,12 @@ function exportPng() {
     background: styleOf(map).rock,
   });
   canvas.toBlob((blob) => {
-    if (blob) offerFile(`${mapFileName(map)}.png`, blob, true);
+    // When floors sit on more than one level, each export is one level: name the file after it.
+    let floors = 0;
+    for (let z = 0; z < levelCount(map); z++) floors += floorSquares(map, z) > 0;
+    const label = levelLabel(map).replace("−", "minus ").replace("+", "plus ");
+    const level = floors > 1 ? ` - level ${label}` : "";
+    if (blob) offerFile(`${mapFileName(map)}${level}.png`, blob, true);
     else showToast("Could not make the image");
   }, "image/png");
 }

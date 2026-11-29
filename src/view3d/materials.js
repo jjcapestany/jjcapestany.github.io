@@ -6,7 +6,9 @@
  *   kind, overlay   painters in textures.js
  *   c1, c2, c3      colours (hex); "floor" means the style's floor stone, "floor2" a lighter variant
  *   rough, metal    surface finish
- *   sink            how far the surface sits below the floor, in squares (liquids, pits)
+ *   depth           liquids: how high they fill up from their floor, in squares (5 ft); 0.92 fills the level
+ *   sink            how far a hollow goes down into the rock under the floor (pits, under grates)
+ *   see             see-through grating: the floor is the bars, with holes to what is below
  *   glow, glowK     emissive colour and strength
  *   flow            texture drift speed (liquids)
  *   opacity         see-through liquids
@@ -20,8 +22,6 @@ import { paintRecipe, hexToRgb, mixRgb, TEXTURE_SQUARES } from "./textures.js";
 const STONE = hexToRgb("#8b857b");
 const DARK_STONE = hexToRgb("#3f3b36");
 
-const LIQUID = 0.18;
-
 const RECIPES = {
   Floor: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.85 },
   Water: {
@@ -29,7 +29,7 @@ const RECIPES = {
     c1: "#16384a",
     c2: "#2d6b80",
     rough: 0.06,
-    sink: LIQUID,
+    depth: 0.5,
     flow: 0.012,
     opacity: 0.88,
   },
@@ -40,7 +40,7 @@ const RECIPES = {
     glow: "#ff5a0a",
     glowK: 2.4,
     rough: 0.7,
-    sink: 0.25,
+    depth: 0.3,
     flow: 0.006,
   },
   Pit: { kind: "ground", c1: "#090807", c2: "#1a1714", rough: 1, sink: 3 },
@@ -50,7 +50,7 @@ const RECIPES = {
     c1: "#081e30",
     c2: "#163f5c",
     rough: 0.05,
-    sink: LIQUID + 0.05,
+    depth: 0.92,
     flow: 0.008,
     opacity: 0.94,
   },
@@ -78,7 +78,7 @@ const RECIPES = {
     c3: "#6d7433",
     overlay: "reeds",
     rough: 0.35,
-    sink: 0.08,
+    depth: 0.15,
     flow: 0.003,
   },
   Slime: {
@@ -89,7 +89,7 @@ const RECIPES = {
     glow: "#a8e03a",
     glowK: 0.6,
     rough: 0.25,
-    sink: 0.1,
+    depth: 0.2,
     flow: 0.004,
   },
   Fel: {
@@ -99,7 +99,7 @@ const RECIPES = {
     glow: "#3cff5a",
     glowK: 2,
     rough: 0.6,
-    sink: 0.12,
+    depth: 0.25,
     flow: 0.01,
     period: 7,
     seamWidth: 0.2,
@@ -114,12 +114,12 @@ const RECIPES = {
     c1: "#3d6c72",
     c2: "#6fa2a6",
     rough: 0.05,
-    sink: 0.06,
+    depth: 0.15,
     flow: 0.015,
     opacity: 0.72,
   },
-  Rapids: { kind: "liquid", c1: "#2d6b80", c2: "#bfe0ea", rough: 0.1, sink: LIQUID, flow: 0.05 },
-  Mud: { kind: "ground", c1: "#3b2a1b", c2: "#5a4129", rough: 0.4, sink: 0.04, speck: 0.02 },
+  Rapids: { kind: "liquid", c1: "#2d6b80", c2: "#bfe0ea", rough: 0.1, depth: 0.5, flow: 0.05 },
+  Mud: { kind: "ground", c1: "#3b2a1b", c2: "#5a4129", rough: 0.4, speck: 0.02 },
   "Cooled lava": {
     kind: "cracks",
     c1: "#1b1716",
@@ -130,8 +130,8 @@ const RECIPES = {
     rough: 0.85,
   },
   Ash: { kind: "ground", c1: "#5d5a56", c2: "#86827c", rough: 1, embers: true, glow: "#ff5a1a", glowK: 1.2 },
-  Oil: { kind: "liquid", c1: "#0b0a0e", c2: "#25233a", rough: 0.04, metal: 0.3, sink: 0.04, flow: 0.002 },
-  Blood: { kind: "liquid", c1: "#3a0608", c2: "#6e1015", rough: 0.12, sink: 0.04, flow: 0.002 },
+  Oil: { kind: "liquid", c1: "#0b0a0e", c2: "#25233a", rough: 0.04, metal: 0.3, depth: 0.06, flow: 0.002 },
+  Blood: { kind: "liquid", c1: "#3a0608", c2: "#6e1015", rough: 0.12, depth: 0.06, flow: 0.002 },
   Quicksand: {
     kind: "ground",
     c1: "#9c8150",
@@ -139,13 +139,12 @@ const RECIPES = {
     c3: "#6e5530",
     overlay: "rings",
     rough: 0.9,
-    sink: 0.05,
   },
   Thorns: { kind: "ground", c1: "#3e3622", c2: "#57492c", c3: "#2a2211", overlay: "thorns", rough: 0.95 },
   Dirt: { kind: "ground", c1: "#5e4a33", c2: "#7d6447", rough: 0.97, speck: 0.1 },
   Moss: { kind: "grass", c1: "#4a6b32", c2: "#3a4a2a", rough: 0.95 },
   Cobbles: { kind: "cobble", c1: "floor", c2: "floor2", rough: 0.8 },
-  Grate: { kind: "grate", c1: "#3a3d42", c2: "#5a4636", rough: 0.55, metal: 0.8 },
+  Grate: { kind: "grate", c1: "#3a3d42", c2: "#5a4636", rough: 0.55, metal: 0.8, sink: 0.45, see: true },
   Arcane: { kind: "rune", c1: "#2c3352", c2: "#7fd0ff", glow: "#6fc8ff", glowK: 1.6, rough: 0.6 },
   Sacred: { kind: "rune", c1: "#a59a7a", c2: "#ffd36a", glow: "#ffcc55", glowK: 1.4, rough: 0.6 },
 };
@@ -154,8 +153,11 @@ const FALLBACK = RECIPES.Floor;
 
 export const recipeFor = (terrain) => RECIPES[TERRAINS[terrain]?.name] || FALLBACK;
 
-/** How far a terrain's surface sits below the floor, in squares. */
+/** How far a terrain's hollow (pit, space under a grate) goes below the floor, in squares. */
 export const sinkOf = (terrain) => recipeFor(terrain).sink || 0;
+
+/** How high a liquid fills up from its floor, in squares (0 for solid ground). */
+export const depthOf = (terrain) => recipeFor(terrain).depth || 0;
 
 /** Floor stone colours for a map style: its floor colour pulled towards real stone. */
 export function styleStone(style) {
@@ -229,7 +231,7 @@ export function terrainMaterial(terrain, style) {
     const material = new THREE.MeshStandardMaterial({
       map: textures.map,
       bumpMap: textures.bump,
-      bumpScale: recipe.sink ? 0.6 : 2.2,
+      bumpScale: recipe.depth ? 0.6 : 2.2,
       roughness: recipe.rough ?? 0.85,
       metalness: recipe.metal ?? 0,
     });
@@ -241,6 +243,12 @@ export function terrainMaterial(terrain, style) {
     if (recipe.opacity) {
       material.transparent = true;
       material.opacity = recipe.opacity;
+    }
+    if (recipe.see) {
+      // The bars are the height map: use it to cut out the holes, seen from above and below.
+      material.alphaMap = textures.bump;
+      material.alphaTest = 0.5;
+      material.side = THREE.DoubleSide;
     }
     material.userData.flow = recipe.flow || 0;
     material.userData.glowK = material.emissiveIntensity;

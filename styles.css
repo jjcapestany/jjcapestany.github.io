@@ -428,6 +428,54 @@ main {
   font-weight: 600;
 }
 
+/* floor stack, top floor first */
+.floor-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.floor-list button {
+  justify-content: space-between;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--line);
+  background: var(--field);
+  text-align: left;
+}
+.floor-list button:first-child {
+  border-top: 0;
+}
+.floor-list button.active {
+  background: var(--pressed);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.floor-list small {
+  color: var(--muted);
+  font: 400 11px var(--mono);
+}
+.floor-switch {
+  display: flex;
+}
+.floor-switch button {
+  border-radius: 0;
+  min-width: 30px;
+}
+.floor-switch button:first-child {
+  border-radius: 3px 0 0 3px;
+}
+.floor-switch button:last-child {
+  border-radius: 0 3px 3px 0;
+}
+.floor-switch select {
+  border-radius: 0;
+  margin: 0 -1px;
+  min-height: 30px;
+  max-width: 160px;
+}
+
 /* swatch grids for terrain, objects and map styles */
 .palette {
   display: grid;

@@ -1,6 +1,7 @@
 /** The example map shown on first visit. */
 import { FLOOR, WATER, LAVA, PIT, RUBBLE } from "../data/terrain.js";
-import { createBlankMap, setTerrain, setElevation, cellKey } from "./model.js";
+import { createBlankMap, cellKey } from "./model.js";
+import { paintSquare, setSurfaceRise, ensureLevel } from "./levels.js";
 
 export function createSampleMap() {
   const map = createBlankMap(36, 26);
@@ -9,9 +10,12 @@ export function createSampleMap() {
 
   const area = (x, y, width, height, terrain) => {
     for (let row = y; row < y + height; row++) {
-      for (let col = x; col < x + width; col++) setTerrain(map, col, row, terrain);
+      for (let col = x; col < x + width; col++) paintSquare(map, col, row, terrain);
     }
   };
+  // Ground level, with a level below it (pools) and two above (headroom for the raised shrine).
+  ensureLevel(map, -1);
+  ensureLevel(map, map.level + 2);
   const place = (x, y, type, extra = {}) => {
     map.obj[cellKey(x, y)] = { t: type, ...extra };
   };
@@ -35,13 +39,9 @@ export function createSampleMap() {
     [33, 15],
     [34, 16],
   ]) {
-    setTerrain(map, x, y, RUBBLE);
+    paintSquare(map, x, y, RUBBLE);
   }
-  setTerrain(map, 15, 23, PIT);
-
-  // The shrine is a raised dais reached by stairs; the forge's lava pool sits below the floor.
-  for (let y = 1; y <= 3; y++) for (let x = 14; x <= 23; x++) setElevation(map, x, y, 1);
-  for (let y = 11; y <= 14; y++) for (let x = 29; x <= 32; x++) setElevation(map, x, y, -1);
+  paintSquare(map, 15, 23, PIT);
 
   place(3, 12, "stairs");
   place(13, 12, "door");
@@ -76,10 +76,16 @@ export function createSampleMap() {
   ].forEach(([x, y], i) => place(x, y, "num", { n: i + 1 }));
   place(23, 13, "text", { text: "Secret door (DC 15)" });
 
+  // Heights last (they carry the objects with them): the shrine is a dais one level (5 ft) up,
+  // reached by stairs; the gallery pool and the forge's lava sit a level down.
+  for (let y = 1; y <= 3; y++) for (let x = 14; x <= 23; x++) setSurfaceRise(map, x, y, 1);
+  for (let y = 10; y <= 15; y++) for (let x = 16; x <= 20; x++) setSurfaceRise(map, x, y, -1);
+  for (let y = 11; y <= 14; y++) for (let x = 29; x <= 32; x++) setSurfaceRise(map, x, y, -1);
+
   Object.assign(map.notes, {
     1: "Entry hall. Stairs up to the surface. Two goblin lookouts.",
     2: "Flooded gallery. Knee-deep water is difficult terrain; an eel waits in the pool.",
-    3: "Shrine of the tide, on a dais 10 ft up. The altar holds the vault key; the statues wake if it is taken.",
+    3: "Shrine of the tide, on a dais 5 ft up. The altar holds the vault key; the statues wake if it is taken.",
     4: "Forge. Boss fight. Lava deals 10 (3d6) fire damage on entry.",
     5: "Collapsed cells. Rubble is difficult terrain; hidden pit (DC 13 Perception).",
   });

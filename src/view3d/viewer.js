@@ -2,22 +2,30 @@
  * The 3D view: explore the map in 3D and edit it with the same tools as the 2D editor.
  * Loaded on demand the first time the 3D view is opened (three.js is about 700 KB).
  *
+ * The world is the map's levels as 5 ft blocks (see scene-builder.js). World height 0 is the
+ * ground level (level index `base`), so adding levels below never moves anything.
+ *
  * Cameras:
  *   orbit  right-drag (or Pan tool / Space + left-drag) turns, middle-drag pans, wheel zooms,
- *          WASD / arrows move across the map
+ *          WASD / arrows move across the map. By default everything above the current level is cut
+ *          away so you can see into it; changing level glides the camera up or down.
  *   walk   first person at eye height; WASD / arrows walk (Shift runs), drag to look around.
- *          Walls and cliffs over 5 ft block you; stairs and ramps carry you up.
- * Editing: left click/drag applies the current tool to the square under the cursor, right-click
- * removes an object. Every edit goes through the normal undo and "map" event, so the 2D map and
- * autosave stay in step.
+ *          You can step up one level (5 ft), stairs and ramps carry you up, and you fall down drops.
+ *          The editor's current level follows you.
+ * Editing: left click/drag applies the current tool to the square under the cursor, on the current
+ * level only (as in 2D; walking onto another level makes that one current). Right-click removes an
+ * object. Every edit goes through the normal undo and "map" event, so the 2D map and autosave stay
+ * in step.
  */
 import * as THREE from "three";
 import { editor } from "../app/state.js";
 import { emit, on } from "../app/events.js";
 import { recordUndo } from "../app/history.js";
-import { inBounds, setTerrain } from "../map/model.js";
+import { inBounds } from "../map/model.js";
 import { lineCells } from "../map/grid.js";
-import { brushCells } from "../map/editing.js";
+import { brushCells, paintCells } from "../map/editing.js";
+import { ROCK } from "../data/terrain.js";
+import { levelCount, levelLabel, surfaceAt } from "../map/levels.js";
 import { styleOf } from "../render/map-renderer.js";
 import { byId, showToast, setActiveButtons } from "../ui/dom.js";
 import { shapeCells, hoverSize, isNavigationTool } from "../ui/tools.js";
@@ -25,13 +33,13 @@ import { updateStatus } from "../ui/canvas-view.js";
 import { isDialogOpen } from "../ui/dialogs.js";
 import { finishAutoBuild } from "../ui/autobuild-panel.js";
 import { brushStrokeFor, clickActionFor, removeObjectAt } from "../ui/pointer.js";
+import { goToLevel, stepLevel } from "../ui/levels-panel.js";
 import { buildScene } from "./scene-builder.js";
 import { setMaxAnisotropy } from "./materials.js";
 import { hexToRgb, mixRgb } from "./textures.js";
 
 const EYE_HEIGHT = 1.1;
 const WALK_SPEED = 3.2;
-const MAX_STEP_UP = 1.05;
 const BODY_RADIUS = 0.22;
 const POINT_LIGHTS = 12;
 const PITCH = { orbitMin: 0.12, orbitMax: 1.52, walk: 1.35 };
@@ -62,13 +70,17 @@ const torch = new THREE.PointLight("#ffb070", 0, 14, 1.4);
 const pool = Array.from({ length: POINT_LIGHTS }, () => new THREE.PointLight("#ffffff", 0, 8, 1.6));
 scene.add(hemi, sun, sun.target, torch, ...pool);
 
-/** Wall height is remembered per camera: low walls show the floor from above, full ones when walking. */
-const settings = { camera: "orbit", walls: { orbit: "low", walk: "full" }, grid: true };
+/** Remembered per camera: orbit cuts away the levels above, walking shows everything. */
+const settings = { camera: "orbit", walls: { orbit: "cut", walk: "all" }, grid: true };
 const currentWalls = () => settings.walls[settings.camera];
-const orbit = { target: new THREE.Vector3(), yaw: 0, pitch: 0.95, distance: 30 };
-const walker = { x: 0, z: 0, eye: EYE_HEIGHT, yaw: 0, pitch: -0.1 };
+/** floorY: world height of the current level's floor; target.y glides towards it. */
+const orbit = { target: new THREE.Vector3(), yaw: 0, pitch: 0.95, distance: 30, floorY: 0 };
+/** feet: world height the walker stands at; eye glides towards feet + EYE_HEIGHT. */
+const walker = { x: 0, z: 0, feet: 0, eye: EYE_HEIGHT, yaw: 0, pitch: -0.1 };
 
 let built = null;
+/** The level the camera was last placed for, or null before the first build. */
+let placedLevel = null;
 let dirty = true;
 let active = false;
 let frame = 0;
@@ -92,11 +104,67 @@ const shapePreview = new THREE.Mesh(
 shapePreview.renderOrder = 9;
 overlay.add(hoverOutline, shapePreview);
 
+/* ---------- world heights ---------- */
+
+/** World height of level index z (the ground level is 0). */
+const levelY = (z) => z - editor.map.base;
+/** The level index a world height stands on. */
+const levelOfY = (y) => Math.floor(y + editor.map.base + 0.5);
+/** Ground under (x, z) for a walker coming from world height `feet`, in world height, or null. */
+function groundAt(x, z, feet) {
+  const ground = built.groundAt(x, z, feet + editor.map.base);
+  return ground === null ? null : ground - editor.map.base;
+}
+
 /* ---------- scene ---------- */
 
 function atmosphere(style) {
   const base = mixRgb(hexToRgb(style.out), [0.03, 0.03, 0.035], 0.75);
   return new THREE.Color(base[0], base[1], base[2]);
+}
+
+/** Keeps the camera on the current level: glides there when it changes, moves the walker to it. */
+function followLevel() {
+  const { level } = editor.map;
+  const previous = placedLevel;
+  placedLevel = level;
+  orbit.floorY = levelY(level);
+  if (previous === null) {
+    orbit.target.y = orbit.floorY;
+    return;
+  }
+  if (previous === level || settings.camera !== "walk") return;
+  if (levelOfY(walker.feet) === level) return; // the walker walked there itself
+  const spot = nearestOpen(walker.x, walker.z, level);
+  if (!spot) {
+    showToast(`Nothing to stand on at level ${levelLabel(editor.map)}`);
+    orbit.target.set(walker.x, orbit.floorY, walker.z);
+    setCameraMode("orbit");
+    return;
+  }
+  [walker.x, walker.z] = spot;
+  walker.feet = groundAt(walker.x, walker.z, orbit.floorY + 0.2) ?? orbit.floorY;
+}
+
+/** Gives the fixed pool of point lights to the strongest lights on and next to the focus level. */
+function assignLights(focus) {
+  const near = built.lights.filter((light) => Math.abs(light.level - focus) <= 1);
+  near.sort(
+    (a, b) =>
+      Math.abs(a.level - focus) - Math.abs(b.level - focus) ||
+      b.priority - a.priority ||
+      b.intensity - a.intensity,
+  );
+  const offset = -editor.map.base;
+  pool.forEach((light, i) => {
+    const spec = near[i];
+    light.userData.spec = spec || null;
+    light.intensity = spec ? spec.intensity : 0;
+    if (!spec) return;
+    light.color.set(spec.color);
+    light.distance = spec.distance;
+    light.position.set(spec.x, spec.y + offset, spec.z);
+  });
 }
 
 function rebuild() {
@@ -107,9 +175,13 @@ function rebuild() {
     scene.remove(built.group);
     built.dispose();
   }
-  built = buildScene(map, { walls: currentWalls(), grid: settings.grid, style });
-  built.walls = currentWalls();
+  const walls = currentWalls();
+  built = buildScene(map, { cut: walls === "cut" ? map.level : null, grid: settings.grid, style });
+  built.walls = walls;
+  built.group.position.y = -map.base;
   scene.add(built.group);
+  followLevel();
+  syncLevelBar();
 
   const sky = atmosphere(style);
   scene.background = sky;
@@ -119,8 +191,9 @@ function rebuild() {
 
   // The key light covers the whole map so every wall can cast a shadow.
   const size = Math.max(map.w, map.h);
-  const centre = new THREE.Vector3(map.w / 2, 0, map.h / 2);
-  sun.position.set(centre.x - size * 0.22, size * 1.3 + 12, centre.z - size * 0.32);
+  const centre = new THREE.Vector3(map.w / 2, orbit.floorY, map.h / 2);
+  const top = levelY(levelCount(map)) + 2;
+  sun.position.set(centre.x - size * 0.22, top + size * 1.3 + 12, centre.z - size * 0.32);
   sun.target.position.copy(centre);
   sun.castShadow = true;
   const shadowSize = size > 60 ? 4096 : 2048;
@@ -136,23 +209,13 @@ function rebuild() {
     top: reach,
     bottom: -reach,
     near: 1,
-    far: size * 3 + 40,
+    far: size * 3 + 40 + (top - centre.y) * 2,
   });
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.03;
 
-  // Brightest and most important lights get the fixed pool; the rest go without.
-  const lights = [...built.lights].sort((a, b) => b.priority - a.priority || b.intensity - a.intensity);
-  pool.forEach((light, i) => {
-    const spec = lights[i];
-    light.userData.spec = spec || null;
-    light.intensity = spec ? spec.intensity : 0;
-    if (!spec) return;
-    light.color.set(spec.color);
-    light.distance = spec.distance;
-    light.position.set(spec.x, spec.y, spec.z);
-  });
+  assignLights(map.level);
 
   liquids = [];
   built.group.traverse((mesh) => {
@@ -165,7 +228,7 @@ function rebuild() {
 
 function fitOrbit() {
   const { map } = editor;
-  orbit.target.set(map.w / 2, 0, map.h / 2);
+  orbit.target.set(map.w / 2, orbit.floorY, map.h / 2);
   orbit.yaw = 0;
   orbit.pitch = 0.95;
   orbit.distance = Math.max(map.w, map.h * 1.3) * 0.95 + 6;
@@ -203,18 +266,26 @@ function applyLightingForCamera() {
   torch.intensity = walking ? 7 : 0;
 }
 
-/** Finds the open square nearest to (x, z), searching outwards. */
-function nearestOpen(x, z) {
+/** The floor square on `level` nearest to (x, z), searching outwards, as a point in its centre. */
+function nearestOpen(x, z, level) {
   const { map } = editor;
   const cx = Math.floor(x);
   const cz = Math.floor(z);
+  const standable = (sx, sz) =>
+    inBounds(map, sx, sz) &&
+    surfaceAt(map, sx, sz, level).terrain !== ROCK &&
+    surfaceAt(map, sx, sz, level).rise === 0;
   for (let r = 0; r < Math.max(map.w, map.h); r++) {
+    // The closest square on this ring (not the first one scanned, which is often a corner).
+    let best = null;
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
-        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
-        if (built.groundAt(cx + dx + 0.5, cz + dz + 0.5) !== null) return [cx + dx + 0.5, cz + dz + 0.5];
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || !standable(cx + dx, cz + dz)) continue;
+        const distance = dx * dx + dz * dz;
+        if (!best || distance < best.distance) best = { distance, spot: [cx + dx + 0.5, cz + dz + 0.5] };
       }
     }
+    if (best) return best.spot;
   }
   return null;
 }
@@ -222,18 +293,19 @@ function nearestOpen(x, z) {
 function setCameraMode(mode) {
   if (mode === "walk") {
     if (dirty) rebuild();
-    const spot = nearestOpen(orbit.target.x, orbit.target.z);
+    const spot = nearestOpen(orbit.target.x, orbit.target.z, editor.map.level);
     if (!spot) {
-      showToast("Open up some floor to walk on first");
+      showToast("Open up some floor on this level to walk on first");
       mode = "orbit";
     } else {
       [walker.x, walker.z] = spot;
-      walker.eye = built.groundAt(walker.x, walker.z) + EYE_HEIGHT;
+      walker.feet = groundAt(walker.x, walker.z, orbit.floorY + 0.2) ?? orbit.floorY;
+      walker.eye = walker.feet + EYE_HEIGHT;
       walker.yaw = orbit.yaw;
       walker.pitch = -0.1;
     }
   } else if (settings.camera === "walk") {
-    orbit.target.set(walker.x, built.groundAt(walker.x, walker.z) ?? 0, walker.z);
+    orbit.target.set(walker.x, walker.feet, walker.z);
     orbit.yaw = walker.yaw;
     orbit.distance = Math.min(orbit.distance, 18);
   }
@@ -243,8 +315,8 @@ function setCameraMode(mode) {
   syncWallButtons();
   byId("view3d-help").textContent =
     mode === "walk"
-      ? "WASD or arrows to walk, Shift to run · right-drag to look · tools edit where you click"
-      : "Right-drag to turn · middle-drag to pan · scroll to zoom · WASD to move · tools edit as in 2D · right-click removes an object";
+      ? "WASD or arrows to walk, Shift to run · right-drag to look · tools edit the level you are on"
+      : "Right-drag to turn · middle-drag to pan · scroll to zoom · WASD to move · Page Up/Down change level · right-click removes an object";
   applyLightingForCamera();
 }
 
@@ -252,17 +324,27 @@ function syncWallButtons() {
   setActiveButtons(byId("view3d-walls"), (button) => button.dataset.walls === currentWalls());
 }
 
-/** Moves the walker by (dx, dz), sliding along walls and refusing climbs over 5 ft. */
+/** The level picker in the 3D bar. */
+function syncLevelBar() {
+  const { map } = editor;
+  const count = levelCount(map);
+  const select = byId("view3d-level");
+  select.textContent = "";
+  for (let z = count - 1; z >= 0; z--) select.add(new Option(`Level ${levelLabel(map, z)}`, String(z)));
+  select.value = String(map.level);
+  byId("view3d-level-up").disabled = map.level >= count - 1;
+  byId("view3d-level-down").disabled = map.level <= 0;
+}
+
+/** Moves the walker by (dx, dz), sliding along walls; steps of one level are fine, more need stairs. */
 function walk(dx, dz) {
   const tryMove = (nx, nz) => {
-    const here = built.groundAt(walker.x, walker.z) ?? 0;
     for (const [ox, oz] of [
       [0, 0],
       [Math.sign(nx - walker.x) * BODY_RADIUS, 0],
       [0, Math.sign(nz - walker.z) * BODY_RADIUS],
     ]) {
-      const ground = built.groundAt(nx + ox, nz + oz);
-      if (ground === null || ground - here > MAX_STEP_UP) return false;
+      if (groundAt(nx + ox, nz + oz, walker.feet) === null) return false;
     }
     walker.x = nx;
     walker.z = nz;
@@ -299,10 +381,15 @@ function update(dt) {
       clampTarget();
     }
   }
+  // Glide to the current level after switching.
+  orbit.target.y += (orbit.floorY - orbit.target.y) * Math.min(1, dt * 7);
   if (settings.camera === "walk") {
-    const ground = built.groundAt(walker.x, walker.z) ?? 0;
-    const goal = ground + EYE_HEIGHT;
+    walker.feet = groundAt(walker.x, walker.z, walker.feet) ?? walker.feet;
+    const goal = walker.feet + EYE_HEIGHT;
     walker.eye += (goal - walker.eye) * Math.min(1, dt * (goal < walker.eye ? 9 : 14));
+    // Walked up the stairs or down a drop: the editor follows to that level.
+    const level = levelOfY(walker.feet);
+    if (level !== editor.map.level && level >= 0 && level < levelCount(editor.map)) goToLevel(level);
   }
 }
 
@@ -365,7 +452,7 @@ function start() {
 
 /* ---------- picking and editing ---------- */
 
-/** The grid square under a point on the canvas, or null. */
+/** The square under a point on the canvas, or null: { x, y } (edits go to the current level). */
 function cellAt(clientX, clientY) {
   if (!built) return null;
   const rect = canvas.getBoundingClientRect();
@@ -375,6 +462,7 @@ function cellAt(clientX, clientY) {
   );
   raycaster.setFromCamera(ndc, camera);
   const hits = raycaster.intersectObjects(built.group.children, true);
+  const { map } = editor;
   for (const hit of hits) {
     if (hit.object.isLineSegments || hit.object.isInstancedMesh) continue;
     let node = hit.object;
@@ -383,12 +471,20 @@ function cellAt(clientX, clientY) {
     if (node?.userData.cell) cell = { ...node.userData.cell };
     else {
       // Step just inside the surface that was hit, so wall faces pick the rock behind them.
-      const p = hit.point.clone().addScaledVector(hit.face.normal, -0.01);
+      const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      const p = hit.point.clone().addScaledVector(normal, -0.01);
       cell = { x: Math.floor(p.x), y: Math.floor(p.z) };
     }
-    return inBounds(editor.map, cell.x, cell.y) ? cell : null;
+    return inBounds(map, cell.x, cell.y) ? { x: cell.x, y: cell.y } : null;
   }
   return null;
+}
+
+/** World height of the surface seen at a square from the current level (for the hover outline). */
+function topAt(x, y) {
+  const { map } = editor;
+  const surface = surfaceAt(map, x, y, map.level);
+  return levelY(surface.terrain === ROCK ? map.level + 1 : surface.level);
 }
 
 function setHover(cell) {
@@ -408,7 +504,7 @@ function updateOverlay() {
   if (cell && !isNavigationTool(editor.tool) && (!drag || drag.type === "paint")) {
     const size = hoverSize();
     const [[left, top]] = brushCells(cell, size);
-    const h = built.topAt(cell.x, cell.y) + lift;
+    const h = topAt(cell.x, cell.y) + lift;
     hoverOutline.geometry.setFromPoints([
       new THREE.Vector3(left, h, top),
       new THREE.Vector3(left + size, h, top),
@@ -422,7 +518,7 @@ function updateOverlay() {
     const positions = [];
     for (const [x, y] of shapeCells(drag.from, drag.to)) {
       if (!inBounds(editor.map, x, y)) continue;
-      const h = built.topAt(x, y) + lift;
+      const h = topAt(x, y) + lift;
       positions.push(x, h, y, x + 1, h, y + 1, x + 1, h, y, x, h, y, x, h, y + 1, x + 1, h, y + 1);
     }
     shapePreview.geometry.dispose();
@@ -545,7 +641,7 @@ function onPointerUp(event) {
       removeObjectAt(at);
     }
   } else if (finished.type === "shape") {
-    for (const [x, y] of shapeCells(finished.from, finished.to)) setTerrain(editor.map, x, y, editor.terrain);
+    paintCells(editor.map, shapeCells(finished.from, finished.to), editor.terrain);
     emit("map");
   } else if (finished.type === "paint") emit("map");
   updateOverlay();
@@ -623,8 +719,11 @@ function initRenderer() {
   }
   byId("view3d-grid").onchange = (event) => {
     settings.grid = event.target.checked;
-    if (built) built.gridLines.visible = settings.grid;
+    for (const lines of built?.gridLines || []) lines.visible = settings.grid;
   };
+  byId("view3d-level").onchange = (event) => goToLevel(Number(event.target.value));
+  byId("view3d-level-up").onclick = () => stepLevel(1);
+  byId("view3d-level-down").onclick = () => stepLevel(-1);
   byId("view3d-reset").onclick = () => {
     if (settings.camera === "walk") setCameraMode("orbit");
     fitOrbit();
@@ -652,15 +751,37 @@ export function show3d() {
 /** Points the orbit camera at map position (x, z) (used by tests and screenshots). */
 export function orbitTo(x, z, distance = orbit.distance, yaw = orbit.yaw, pitch = orbit.pitch) {
   if (settings.camera === "walk") setCameraMode("orbit");
-  orbit.target.set(x, 0, z);
+  orbit.target.set(x, orbit.floorY, z);
   Object.assign(orbit, { distance, yaw, pitch });
 }
 
 export function hide3d() {
   active = false;
+  // Free the GPU memory; the scene is rebuilt when the view opens again.
+  if (built) {
+    scene.remove(built.group);
+    built.dispose();
+  }
+  built = null;
+  placedLevel = null;
   keys.clear();
   drag = null;
   setHover(null);
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
+}
+
+/** Where the orbit camera looks and where the walker stands (used by tests). */
+export const cameraTarget = () => ({ x: orbit.target.x, y: orbit.target.y, z: orbit.target.z });
+export const walkerPosition = () => ({ x: walker.x, z: walker.z, feet: walker.feet, eye: walker.eye });
+
+/** Puts the walker at (x, z) on the current level, facing `yaw` (used by tests). */
+export function placeWalker(x, z, yaw = walker.yaw, pitch = -0.1) {
+  if (settings.camera !== "walk") setCameraMode("walk");
+  walker.x = x;
+  walker.z = z;
+  walker.feet = groundAt(x, z, orbit.floorY + 0.2) ?? orbit.floorY;
+  walker.eye = walker.feet + EYE_HEIGHT;
+  walker.yaw = yaw;
+  walker.pitch = pitch;
 }

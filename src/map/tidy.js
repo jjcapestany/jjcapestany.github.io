@@ -1,5 +1,6 @@
 import { ROCK } from "../data/terrain.js";
-import { cellKey, terrainAt, isOpen, setTerrain } from "./model.js";
+import { cellKey, terrainAt, isOpen } from "./model.js";
+import { paintSquare } from "./levels.js";
 import { NEIGHBOURS_4, connectedRegions } from "./grid.js";
 
 const MAX_PASSES = 4;
@@ -11,7 +12,8 @@ const MIN_REGION_SIZE = 3;
  *    has 3+ open neighbours, so the ends of 1-wide corridors survive),
  *  - one-square dents (rock with 3+ open neighbours) are filled with the most common neighbouring terrain,
  *  - lone open squares and regions smaller than 3 squares are closed.
- * Squares with objects are never changed. Mutates the map and returns how many squares changed.
+ * Works on the current level. Squares with objects are never changed. Mutates the map and returns
+ * how many squares changed.
  */
 export function tidyEdges(map) {
   const hasObject = (x, y) => Boolean(map.obj[cellKey(x, y)]);
@@ -36,7 +38,7 @@ export function tidyEdges(map) {
         }
       }
     }
-    for (const [x, y, terrain] of updates) setTerrain(map, x, y, terrain);
+    for (const [x, y, terrain] of updates) paintSquare(map, x, y, terrain);
     changed += updates.length;
     if (!updates.length) break;
   }
@@ -45,10 +47,7 @@ export function tidyEdges(map) {
   for (const { cells } of regions) {
     if (cells.length >= MIN_REGION_SIZE) continue;
     if (cells.some((i) => map.obj[cellKey(i % map.w, (i / map.w) | 0)])) continue;
-    for (const i of cells) {
-      map.cells[i] = ROCK;
-      map.elev[i] = 0;
-    }
+    for (const i of cells) paintSquare(map, i % map.w, (i / map.w) | 0, ROCK);
     changed += cells.length;
   }
   return changed;

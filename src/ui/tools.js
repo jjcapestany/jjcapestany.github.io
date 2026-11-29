@@ -18,7 +18,7 @@ export const TOOLS = [
   ["line", "Corridor", "L", icon('<path d="M4 6h10v12h6"/>')],
   ["fill", "Fill", "F", icon('<path d="M5 11l7-7 7 7-7 7z"/><path d="M20 15c1 2 1 4 0 4s-1-2 0-4"/>')],
   ["erase", "Erase", "E", icon('<path d="M8 20h12"/><path d="M4 14l8-8 6 6-6 6H8z"/>')],
-  ["elev", "Elevation", "V", icon('<path d="M3 20l6-11 4 6 3-4 5 9z"/><path d="M7 13l2 2 2-2"/>')],
+  ["elev", "Height", "V", icon('<path d="M3 20l6-11 4 6 3-4 5 9z"/><path d="M7 13l2 2 2-2"/>')],
   ["stamp", "Object", "O", icon('<rect x="4" y="9" width="16" height="6"/><path d="M2 4v16M22 4v16"/>')],
   ["num", "Room number", "N", icon('<circle cx="12" cy="12" r="9"/><path d="M10.5 8.5l2-1.5v10"/>')],
   ["text", "Label", "T", icon('<path d="M5 6V4h14v2M12 4v16M9 20h6"/>')],
@@ -47,7 +47,7 @@ export const isNavigationTool = (tool) => tool === "pan" || tool === "image";
 
 export function hoverSize() {
   const usesBrush =
-    BRUSH_TOOLS.includes(editor.tool) || (editor.tool === "elev" && editor.elevationMode === "paint");
+    BRUSH_TOOLS.includes(editor.tool) || (editor.tool === "elev" && editor.heightMode === "paint");
   return usesBrush ? editor.brush : 1;
 }
 

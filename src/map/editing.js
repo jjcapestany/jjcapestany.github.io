@@ -1,9 +1,16 @@
-/** Map editing operations. Each one mutates the map it is given; callers handle undo and redraw. */
-import { FLOOR } from "../data/terrain.js";
+/**
+ * Map editing operations on the level being edited. Each one mutates the map it is given; callers
+ * handle undo and redraw. Only the current level changes (see paintSquare in levels.js: painting
+ * floor into rock also opens the room's headroom above it).
+ */
+import { FLOOR, ROCK } from "../data/terrain.js";
 import { ROOM_NUMBER } from "../data/objects.js";
-import { cellKey, terrainAt, setTerrain, inBounds, isOpen, elevationAt, setElevation } from "./model.js";
+import { cellKey, inBounds } from "./model.js";
 import { nextTurn } from "./orientation.js";
 import { lineCells } from "./grid.js";
+import { paintSquare, setSurfaceRise, surfaceAt, hasFloorHere, cellAt, roomNumbers } from "./levels.js";
+
+export { roomNumbers };
 
 /** Offset that centres an odd brush (1 or 3) on the cursor and puts an even one down-right of it. */
 const brushOffset = (size) => -Math.floor((size - 1) / 2);
@@ -19,26 +26,45 @@ export function brushCells(at, size) {
 }
 
 export function paintBrush(map, at, size, terrain) {
-  for (const [x, y] of brushCells(at, size)) setTerrain(map, x, y, terrain);
+  for (const [x, y] of brushCells(at, size)) paintSquare(map, x, y, terrain);
 }
 
-/** Raises or lowers the open squares under the brush to `level`. */
-export function paintElevation(map, at, size, level) {
-  for (const [x, y] of brushCells(at, size)) setElevation(map, x, y, level);
+/** Paints terrain on a list of squares (rooms, corridors). */
+export function paintCells(map, cells, terrain) {
+  for (const [x, y] of cells) paintSquare(map, x, y, terrain);
 }
 
-/** Sets `level` on the 4-connected open area that shares the clicked square's elevation. */
-export function fillElevation(map, at, level) {
-  if (!isOpen(map, at.x, at.y)) return;
-  const from = elevationAt(map, at.x, at.y);
-  if (from === level) return;
+/**
+ * Height tool: moves the floors under the brush to `rise` levels above or below the current level.
+ * Returns false if a square needed a level that doesn't exist (levels are only added by hand).
+ */
+export function paintHeight(map, at, size, rise) {
+  let fits = true;
+  for (const [x, y] of brushCells(at, size)) if (setSurfaceRise(map, x, y, rise) === "no-level") fits = false;
+  return fits;
+}
+
+/** Moves the 4-connected open area seen at the clicked square's height to `rise`. */
+export function fillHeight(map, at, rise) {
+  const z = map.level;
+  const start = surfaceAt(map, at.x, at.y, z);
+  if (start.terrain === ROCK || start.rise === rise) return true;
+  const area = [];
+  const seen = new Set();
   const stack = [[at.x, at.y]];
-  while (stack.length) {
+  while (stack.length && area.length < 60000) {
     const [x, y] = stack.pop();
-    if (!isOpen(map, x, y) || elevationAt(map, x, y) !== from) continue;
-    setElevation(map, x, y, level);
+    const key = cellKey(x, y);
+    if (seen.has(key) || !inBounds(map, x, y)) continue;
+    seen.add(key);
+    const surface = surfaceAt(map, x, y, z);
+    if (surface.terrain === ROCK || surface.rise !== start.rise) continue;
+    area.push([x, y]);
     stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
   }
+  let fits = true;
+  for (const [x, y] of area) if (setSurfaceRise(map, x, y, rise) === "no-level") fits = false;
+  return fits;
 }
 
 /** Squares of a filled rectangle between two corners. */
@@ -69,50 +95,57 @@ export function corridorCells(a, b, width) {
   return cells;
 }
 
-/** Flood-fills the 4-connected area of the same terrain as `at` with `terrain`. */
+/** Flood-fills the 4-connected area of the same terrain as `at`, on the current level only. */
 export function floodFill(map, at, terrain) {
-  const from = terrainAt(map, at.x, at.y);
-  if (from === terrain) return;
+  const z = map.level;
+  const from = cellAt(map, at.x, at.y, z);
+  if (from === terrain || !inBounds(map, at.x, at.y)) return;
+  const area = [];
+  const seen = new Set();
   const stack = [[at.x, at.y]];
-  for (let filled = 0; stack.length && filled < 60000; ) {
+  while (stack.length && area.length < 60000) {
     const [x, y] = stack.pop();
-    if (!inBounds(map, x, y) || terrainAt(map, x, y) !== from) continue;
-    setTerrain(map, x, y, terrain);
-    filled++;
+    const key = cellKey(x, y);
+    if (seen.has(key) || !inBounds(map, x, y)) continue;
+    seen.add(key);
+    if (cellAt(map, x, y, z) !== from) continue;
+    area.push([x, y]);
     stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
   }
+  paintCells(map, area, terrain);
 }
 
+/** The objects record of the current level (objects, room numbers and labels only go there). */
+export const objectsAt = (map) => map.obj;
+
 /**
- * Stamps an object. Stamping the same object again turns it 90° clockwise (four times brings it
- * back). Stamping on rock opens the square to floor first. Right-click removes objects.
+ * Stamps an object on the current level. Stamping the same object again turns it 90° clockwise
+ * (four times brings it back). Where this level has no floor (rock, or a drop to a lower level) a
+ * floor is made first. Right-click removes objects.
  */
 export function stampObject(map, at, objectType) {
+  if (!inBounds(map, at.x, at.y)) return;
+  if (!hasFloorHere(map, at.x, at.y)) paintSquare(map, at.x, at.y, FLOOR);
+  const obj = objectsAt(map, at);
   const key = cellKey(at.x, at.y);
-  const existing = map.obj[key];
+  const existing = obj[key];
   if (existing && existing.t === objectType) {
     existing.r = nextTurn(existing);
     return;
   }
-  if (!isOpen(map, at.x, at.y)) setTerrain(map, at.x, at.y, FLOOR);
-  map.obj[key] = { t: objectType, r: 0 };
+  obj[key] = { t: objectType, r: 0 };
 }
 
-/** Places the lowest unused room number, or removes the number already there. */
+/** Places the lowest unused room number (across all levels), or removes the number already there. */
 export function toggleRoomNumber(map, at) {
+  const obj = objectsAt(map, at);
   const key = cellKey(at.x, at.y);
-  if (map.obj[key]?.t === ROOM_NUMBER) {
-    delete map.obj[key];
+  if (obj[key]?.t === ROOM_NUMBER) {
+    delete obj[key];
     return;
   }
   const used = new Set(roomNumbers(map));
   let number = 1;
   while (used.has(number)) number++;
-  map.obj[key] = { t: ROOM_NUMBER, n: number };
+  obj[key] = { t: ROOM_NUMBER, n: number };
 }
-
-export const roomNumbers = (map) =>
-  Object.values(map.obj)
-    .filter((item) => item.t === ROOM_NUMBER)
-    .map((item) => item.n)
-    .sort((a, b) => a - b);
