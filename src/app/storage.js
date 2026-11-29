@@ -3,7 +3,12 @@
  * compatibility rules.
  * Storage can be full, blocked or missing, so every call is wrapped.
  */
-const KEYS = { map: "dmm.map", screenshot: "dmm.refi", screenshotPlacement: "dmm.refm" };
+const KEYS = {
+  map: "dmm.map",
+  screenshot: "dmm.refi",
+  screenshotPlacement: "dmm.refm",
+  seenVersion: "dmm.notes",
+};
 const AUTOSAVE_DELAY_MS = 400;
 
 function read(key) {
@@ -58,3 +63,7 @@ export function removeScreenshot() {
 export const saveScreenshotPlacement = (placement) =>
   write(KEYS.screenshotPlacement, JSON.stringify(placement));
 export const loadScreenshotPlacement = () => readJson(KEYS.screenshotPlacement);
+
+/** The newest patch notes version this browser has opened (for the unread dot). */
+export const loadSeenVersion = () => read(KEYS.seenVersion) || "";
+export const saveSeenVersion = (version) => write(KEYS.seenVersion, version);

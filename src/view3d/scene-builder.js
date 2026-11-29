@@ -3,7 +3,7 @@
  * level is a layer of unit cubes: map x -> world x, map y -> world z, level z spans heights z..z+1.
  *
  *  - Rock squares are solid cubes. A face is drawn wherever a cube meets open space: walls, the
- *    rock top of a cut-away level, ceilings (undersides) over rooms. Below level 0 is bedrock.
+ *    rock top of a cut-away level, ceilings (undersides, rock.ceiling) over rooms. Below level 0 is bedrock.
  *  - A floor square sits on the cube below it. Liquids fill up from their floor like a block of
  *    water (deep water fills the level), with liquid sides wherever they stand higher than their
  *    neighbours. Pits sink into the cube below (with walls around the hollow). Grates are
@@ -450,7 +450,7 @@ export function buildScene(map, { cut = null, grid = true, style }) {
         const aboveShown = above && floorShown(x, y, z + 1);
         if (!solidShown(x, y, z + 1) && !aboveShown)
           batches(rock.top).add(...topQuad(x, y, x + 1, y + 1, z + 1));
-        if (z > 0 && !solid(x, y, z - 1)) batches(rock.top).add(...bottomQuad(x, y, x + 1, y + 1, z));
+        if (z > 0 && !solid(x, y, z - 1)) batches(rock.ceiling).add(...bottomQuad(x, y, x + 1, y + 1, z));
         // Stairs going down into a lower level cover the sides of the cube under them.
         if (above?.climb && above.climb.low < z + 1 - 1e-3) continue;
         // Every side of a block is rock (the floor-coloured cliff stone read as floor on ledges).
@@ -467,13 +467,13 @@ export function buildScene(map, { cut = null, grid = true, style }) {
   batches(rock.wall).add(...sideQuad(0, h, w, h, BASE, 0, [0, 0, 1]));
   batches(rock.wall).add(...sideQuad(0, 0, 0, h, BASE, 0, [-1, 0, 0]));
   batches(rock.wall).add(...sideQuad(w, 0, w, h, BASE, 0, [1, 0, 0]));
-  batches(rock.top).add(...bottomQuad(0, 0, w, h, BASE));
+  batches(rock.ceiling).add(...bottomQuad(0, 0, w, h, BASE));
 
   // Indoors, the roof over the top level: ceilings over its open squares and a lid seen from above.
   if (cut === null && indoors) {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        if (!solid(x, y, depth - 1)) batches(rock.top).add(...bottomQuad(x, y, x + 1, y + 1, depth));
+        if (!solid(x, y, depth - 1)) batches(rock.ceiling).add(...bottomQuad(x, y, x + 1, y + 1, depth));
       }
     }
     batches(rock.top).add(...topQuad(0, 0, w, h, depth));
@@ -489,7 +489,7 @@ export function buildScene(map, { cut = null, grid = true, style }) {
     else if (recipe.see) {
       // Grating: bars at floor height; under them a dark hollow, or the level below.
       batches(material).add(...topQuad(x, y, x + 1, y + 1, z));
-      if (supported) batches(rock.top).add(...topQuad(x, y, x + 1, y + 1, rim));
+      if (supported) batches(rock.ceiling).add(...topQuad(x, y, x + 1, y + 1, rim));
     } else if (liquid) {
       // A body of liquid standing on its floor: a dark bed under see-through ones, the surface on
       // top, and liquid sides wherever the neighbour's ground or liquid is lower.
@@ -521,7 +521,7 @@ export function buildScene(map, { cut = null, grid = true, style }) {
     // Grates over open space are just the bars.
     if (recipe.see) continue;
     // A slab: underside, and edges where nothing continues it.
-    batches(rock.top).add(...bottomQuad(x, y, x + 1, y + 1, z - SLAB));
+    batches(rock.ceiling).add(...bottomQuad(x, y, x + 1, y + 1, z - SLAB));
     for (const [dx, dy] of SIDES) {
       if (solid(x + dx, y + dy, z - 1) || floorRecord(x + dx, y + dy, z)) continue;
       batches(rock.cliff).add(...edgeQuad(x, y, dx, dy, z - SLAB, z, [dx, 0, dy]));
@@ -533,7 +533,7 @@ export function buildScene(map, { cut = null, grid = true, style }) {
     owned.push(geometry);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.receiveShadow = true;
-    mesh.castShadow = material === rock.wall || material === rock.cliff || material === rock.top;
+    mesh.castShadow = [rock.wall, rock.cliff, rock.top, rock.ceiling].includes(material);
     if (material.transparent) mesh.renderOrder = 1;
     mesh.userData.pickable = true;
     group.add(mesh);

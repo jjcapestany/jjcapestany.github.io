@@ -261,6 +261,47 @@ const PAINTERS = {
     const c = scale(mixRgb(r.c1, r.c2, t), (0.75 + 0.45 * grain) * (1 - cracks * 0.25));
     return [...c, t * (1 - cracks * 0.7), 0];
   },
+  /** Dense leaves: clumps of lit leaves with dark gaps (thick woods and hedges standing in for rock). */
+  foliage(u, v, r) {
+    const clump = smooth(0.3, 0.75, fbm(u, v, 4, r.seed, 4));
+    const leaf = voronoi(u, v, 18, r.seed + 3, 0.95);
+    const lit = smooth(0.0, 0.22, leaf.edge);
+    const c = scale(mixRgb(r.c1, r.c2, leaf.id * 0.6 + clump * 0.4), (0.4 + 0.7 * lit) * (0.7 + 0.4 * clump));
+    return [...c, lit * 0.6 + clump * 0.4, 0];
+  },
+  /** Leaf litter on soil (forest floors). */
+  leaves(u, v, r) {
+    const soil = fbm(u, v, 4, r.seed, 4);
+    const leaf = voronoi(u, v, 22, r.seed + 3, 0.95);
+    const on = smooth(0.0, 0.12, leaf.edge) * (leaf.id > 0.15 ? 1 : 0);
+    const tone = mixRgb(r.c1, r.c2, leaf.id);
+    const c = scale(mixRgb(scale(r.c1, 0.5), tone, on), 0.8 + 0.3 * soil);
+    return [...c, on * 0.7 + soil * 0.3, 0];
+  },
+  /** Overlapping roof tiles in staggered rows (rooftops of built-up squares). */
+  shingle(u, v, r) {
+    const n = 8;
+    const row = Math.floor(v * n);
+    const fv = v * n - row;
+    const x = u * n + (row % 2) * 0.5;
+    const col = Math.floor(x);
+    const fu = x - col;
+    const gap = smooth(0.02, 0.08, Math.min(fu, 1 - fu));
+    const overlap = smooth(0.0, 0.3, fv);
+    const id = hash(wrap(col, n), row, r.seed);
+    const grain = fbm(u, v, 16, r.seed + 2, 3);
+    const c = scale(mixRgb(r.c1, r.c2, id * 0.7 + grain * 0.3), lerp(0.35, 1, gap) * lerp(0.5, 1, overlap));
+    return [...c, gap * (0.3 + 0.7 * fv), 0];
+  },
+  /** Timber framing: plaster (c1) between dark posts and rails (c2), one panel per square and level. */
+  timber(u, v, r) {
+    const fu = (u * TEXTURE_SQUARES) % 1;
+    const fv = (v * TEXTURE_SQUARES) % 1;
+    const beam = 1 - smooth(0.05, 0.07, Math.min(fu, 1 - fu, fv, 1 - fv));
+    const plaster = scale(r.c1, 0.82 + 0.22 * fbm(u, v, 8, r.seed, 5));
+    const wood = scale(r.c2, 0.7 + 0.4 * fbm(u, v, 3, r.seed + 5, 4, 8));
+    return [...mixRgb(plaster, wood, beam), 0.35 + 0.15 * fbm(u, v, 16, r.seed + 2, 2) + beam * 0.5, 0];
+  },
   /** Dressed stone blocks for built walls. */
   bricks(u, v, r) {
     const rows = 8;

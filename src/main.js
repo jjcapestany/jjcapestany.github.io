@@ -20,6 +20,7 @@ import { initPointer } from "./ui/pointer.js";
 import { initViewSwitch } from "./ui/view-switch.js";
 import { initLevelsPanel, syncLevelControls } from "./ui/levels-panel.js";
 import { initTemplates } from "./ui/templates.js";
+import { initChangelog } from "./ui/changelog.js";
 
 const saveSoon = () => autosaveMap(() => writeMapFile(editor.map));
 
@@ -53,6 +54,7 @@ on("tool", () => {
 });
 
 initTools();
+initChangelog();
 initCanvasView();
 initDialogs();
 initFiles();

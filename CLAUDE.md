@@ -12,6 +12,19 @@ deploy if any are missed.
 
 It was first built in a Claude chat as a single-file claude.ai artifact, then split into modules here.
 
+## Releasing (push to main)
+Pushing to `main` deploys the site, and every push to main is a release with patch notes. **Whenever the user asks
+to push to main, before pushing:**
+1. Look at what changed since the last push (`git fetch`, then `git log origin/main..HEAD` and any uncommitted
+   work) and draft short patch notes from it, written for people using the app.
+2. Ask the user what this version's notes should say and how to write them: show the draft, and ask about the
+   version number (the last one is `CHANGELOG[0].version`; the first release is 1.0), a title if any, what to
+   leave out, and the tone/detail (plain lines, or sections like New / Changed / Fixed). Wait for the answer.
+3. Add the entry at the top of `CHANGELOG` in `src/data/changelog.js` (`{ version, date, title?, notes }`, date
+   = today, notes = strings or `{ heading, items }`), commit it with the release, then push.
+The Patch notes button (`src/ui/changelog.js`) sits at the bottom of the tool rail, shows the latest version and
+a dot until this browser has opened its notes.
+
 ## Working on it
 - `npm install` once, then `npm run dev` and open http://localhost:5173. ES modules don't load from `file://`,
   so opening `index.html` directly shows a blank editor.
@@ -19,7 +32,8 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - Browser tests (Python + Playwright, they start their own local server):
   `python tests/browser_test.py` (auto-build accuracy), `python tests/features_test.py [shots_dir]`
   (auto style, tinted floors, Tidy edges + undo, Height tool, object previews), `python tests/download_test.py`
-  (Save/Export, map file round trip), `python tests/templates_test.py [shots_dir]` (Templates dialog), `python tests/view3d_test.py [shots_dir]` (3D view: every terrain/object renders, editing, walking;
+  (Save/Export, map file round trip), `python tests/templates_test.py [shots_dir]` (Templates dialog), `python tests/changelog_test.py [shots_dir]`
+  (Patch notes), `python tests/view3d_test.py [shots_dir]` (3D view: every terrain/object renders, editing, walking;
   software WebGL), `python tests/levels_test.py [shots_dir]` (levels: carving, edits on the current level only,
   no automatic levels, Height tool, open air, 2D darkening, liquids filling up, grates, level
   switching, opening a multi-level map file, export; 3D stairs walking, doors/pillars fitting the ceiling, indoors/outdoors).
@@ -37,7 +51,13 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - A map cell stores an index into `TERRAINS` (`src/data/terrain.js`): never reorder or remove entries, only append.
   Rapids (24) is `hidden`: not in the palette, `readMapFile` turns it into Water.
   3D materials (`src/view3d/materials.js` RECIPES) are keyed by terrain *name*: renaming a terrain means renaming its recipe.
-- Map style keys and object keys are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm`
+- Palette sections are display-only lists, free to regroup: `TERRAIN_GROUPS` (`src/data/terrain.js`, by terrain name;
+  an unlisted terrain shows under "Other") and `MAP_STYLE_GROUPS` (`src/data/map-styles.js`, by style key).
+- Every map style (`src/data/map-styles.js`) has a 3D look in
+  `src/view3d/style-looks.js` (keyed by style key): floor painter + colours (plain Floor and the base of Rubble/Web/
+  Crystal; Tiles/Cobbles use its colours), rock walls (masonry for built places, rock, or foliage where the map's
+  "rock" is thick woods), rock tops (roofs, canopy, snow) and optional ceilings. A new style should get a look.
+- Map style keys and object keys are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm`, `dmm.notes` (last patch notes version opened)
   (`src/app/storage.js`).
 - The editor's in-memory map (`src/map/model.js`: `w,h,cells,obj,base`, current level in `cells`/`obj`) is not the
   file format; `serializeMap` copies it for undo only. Save, Open and autosave go through `writeMapFile` /

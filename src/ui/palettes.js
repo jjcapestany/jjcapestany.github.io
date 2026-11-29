@@ -15,7 +15,6 @@ import { setTool, TERRAIN_TOOLS } from "./tools.js";
 const SWATCH_SIZE = 36;
 const STYLE_PREVIEW = { width: 72, height: 44 };
 /** Water terrains are listed shallow to deep; everything else keeps table order. */
-const PALETTE_ORDER = { "Shallow water": 1, Water: 2, "Deep water": 3 };
 
 let onStylePicked = () => {};
 
@@ -51,16 +50,17 @@ function pickTerrain(terrain) {
 function renderTerrainPalette(style) {
   const container = byId("terrain-palette");
   container.textContent = "";
-  const entries = TERRAINS.map((info, index) => ({ info, index }))
-    .filter(({ info }) => !info.hidden)
-    .sort(
-      (a, b) => (PALETTE_ORDER[a.info.name] || 9) - (PALETTE_ORDER[b.info.name] || 9) || a.index - b.index,
-    );
+  const indexOf = new Map(TERRAINS.map((info, index) => [info.name, index]));
+  const listed = new Set(TERRAIN_GROUPS.flatMap(([, names]) => names));
+  // Anything visible but not listed still shows, so a new terrain can't vanish from the palette.
+  const unlisted = TERRAINS.filter((info) => !info.hidden && !listed.has(info.name)).map((info) => info.name);
+  const groups = unlisted.length ? [...TERRAIN_GROUPS, ["Other", unlisted]] : TERRAIN_GROUPS;
 
-  for (const group of TERRAIN_GROUPS) {
+  for (const [heading, names] of groups) {
     const grid = createElement("div", { className: "palette" });
-    container.append(createElement("p", { className: "group-label", textContent: group }), grid);
-    for (const { info, index } of entries.filter(({ info }) => info.group === group)) {
+    container.append(createElement("p", { className: "group-label", textContent: heading }), grid);
+    for (const index of names.map((name) => indexOf.get(name)).filter((i) => i !== undefined)) {
+      const info = TERRAINS[index];
       const swatch = createElement("canvas");
       const active = index === editor.terrain && editor.tool !== "stamp";
       grid.append(

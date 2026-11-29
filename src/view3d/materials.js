@@ -5,6 +5,7 @@
  * Terrain recipe fields:
  *   kind, overlay   painters in textures.js
  *   c1, c2, c3      colours (hex); "floor" means the style's floor stone, "floor2" a lighter variant
+ *   styleFloor      the painter and finish come from the map style's floor (style-looks.js)
  *   rough, metal    surface finish
  *   depth           liquids: how high they fill up from their floor, in squares (5 ft); 0.92 fills the level
  *   sink            how far a hollow goes down into the rock under the floor (pits, under grates)
@@ -17,6 +18,8 @@
  */
 import * as THREE from "three";
 import { TERRAINS } from "../data/terrain.js";
+import { MAP_STYLES } from "../data/map-styles.js";
+import { STYLE_LOOKS } from "./style-looks.js";
 import { paintRecipe, hexToRgb, mixRgb, TEXTURE_SQUARES } from "./textures.js";
 
 /** Neutral stone the style colours are pulled towards, so floors read as stone rather than paint. */
@@ -24,7 +27,7 @@ const STONE = hexToRgb("#8b857b");
 const DARK_STONE = hexToRgb("#3f3b36");
 
 const RECIPES = {
-  Floor: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.85 },
+  Floor: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.85, styleFloor: true },
   Water: {
     kind: "liquid",
     c1: "#16384a",
@@ -45,7 +48,7 @@ const RECIPES = {
     flow: 0.006,
   },
   Pit: { kind: "ground", c1: "#090807", c2: "#1a1714", rough: 1, sink: 3 },
-  Rubble: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.9, scatter: "rubble" },
+  Rubble: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.9, scatter: "rubble", styleFloor: true },
   "Deep water": {
     kind: "liquid",
     c1: "#081e30",
@@ -61,13 +64,14 @@ const RECIPES = {
   Grass: { kind: "grass", c1: "#4f6f2f", c2: "#2e3d1c", rough: 0.95 },
   Mushrooms: { kind: "ground", c1: "#3b3530", c2: "#57493c", rough: 0.95, scatter: "mushrooms" },
   Roots: { kind: "ground", c1: "#4a3c2c", c2: "#5e4b35", c3: "#3a2614", overlay: "roots", rough: 0.95 },
-  Web: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.85, webs: true },
+  Web: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.85, webs: true, styleFloor: true },
   Crystal: {
     kind: "flag",
     c1: "floor",
     c2: "floor2",
     c3: "#7fb0ff",
     overlay: "shards",
+    styleFloor: true,
     glow: "#6f9cff",
     glowK: 1.2,
     scatter: "crystals",
@@ -170,16 +174,37 @@ export const sinkOf = (terrain) => recipeFor(terrain).sink || 0;
 /** How high a liquid fills up from its floor, in squares (0 for solid ground). */
 export const depthOf = (terrain) => recipeFor(terrain).depth || 0;
 
-/** Floor stone colours for a map style: its floor colour pulled towards real stone. */
+const STYLE_KEYS = new Map(Object.entries(MAP_STYLES).map(([key, style]) => [style, key]));
+
+/** The 3D look of a map style (style-looks.js); {} when it has none. */
+const lookOf = (style) => STYLE_LOOKS[STYLE_KEYS.get(style)] || {};
+
+/** Painter settings a style's floor or rock part passes on to its texture recipe. */
+const PAINTER_SETTINGS = ["kind", "period", "speck", "speckK"];
+const painterSettings = (part) =>
+  Object.fromEntries(
+    PAINTER_SETTINGS.filter((name) => part[name] !== undefined).map((name) => [name, part[name]]),
+  );
+
+/** Floor stone colours for a map style: its look's floor, or its 2D floor colour pulled towards real stone. */
 export function styleStone(style) {
+  const look = lookOf(style).floor;
+  if (look) return { floor: hexToRgb(look.c1), floor2: hexToRgb(look.c2) };
   const floor = mixRgb(hexToRgb(style.floor), STONE, 0.72);
   return { floor, floor2: mixRgb(floor, [1, 1, 1], 0.18) };
 }
 
+/** Rock wall colours for a map style: its look's walls, or its 2D rock colour pulled towards dark stone. */
 export function styleRock(style) {
+  const look = lookOf(style).wall;
+  if (look) return { rock: hexToRgb(look.c1), rock2: hexToRgb(look.c2) };
   const rock = mixRgb(hexToRgb(style.rock), DARK_STONE, 0.82);
   return { rock, rock2: mixRgb(rock, hexToRgb("#8a8378"), 0.35) };
 }
+
+/** Cache key part for a style's look (its key, or its colours for an unknown style object). */
+const styleKey = (style) =>
+  STYLE_KEYS.get(style) ?? rgbKey(styleStone(style).floor) + rgbKey(styleRock(style).rock);
 
 const rgbKey = (c) => c.map((v) => v.toFixed(3)).join(",");
 
@@ -235,9 +260,14 @@ function cachedMaterial(key, create) {
 
 /** Material for a terrain's top surface in a map style. */
 export function terrainMaterial(terrain, style) {
-  const recipe = recipeFor(terrain);
+  const floorLook = lookOf(style).floor;
+  const base = recipeFor(terrain);
+  const recipe =
+    base.styleFloor && floorLook
+      ? { ...base, ...painterSettings(floorLook), rough: floorLook.rough ?? base.rough }
+      : base;
   const stone = styleStone(style);
-  return cachedMaterial(`t${terrain}|${rgbKey(stone.floor)}`, () => {
+  return cachedMaterial(`t${terrain}|${styleKey(style)}`, () => {
     const textures = texturesFor(resolveColours(recipe, stone));
     const material = new THREE.MeshStandardMaterial({
       map: textures.map,
@@ -267,36 +297,58 @@ export function terrainMaterial(terrain, style) {
   });
 }
 
-/** Rock wall faces, cliff faces and rock tops for a map style. */
+/** Rock wall faces, cliff faces, rock tops and ceilings (rock seen from below) for a map style. */
 export function rockMaterials(style) {
+  const look = lookOf(style);
   const { rock, rock2 } = styleRock(style);
   const stone = styleStone(style);
-  const key = rgbKey(rock) + rgbKey(stone.floor);
-  return cachedMaterial(`rock|${key}`, () => {
-    const wallTex = texturesFor({ kind: "rock", c1: rock, c2: rock2, seed: 5 });
-    const cliffTex = texturesFor({
+  return cachedMaterial(`rock|${styleKey(style)}`, () => {
+    const wallKind = look.wall?.kind ?? "rock";
+    const wallTex = texturesFor({
       kind: "rock",
+      ...painterSettings(look.wall || {}),
+      c1: rock,
+      c2: rock2,
+      seed: 5,
+    });
+    // Cliffs are the sides of raised floors: masonry in built places, otherwise rock between floor and wall colours.
+    const cliffTex = texturesFor({
+      kind: wallKind === "bricks" ? "bricks" : "rock",
       c1: mixRgb(stone.floor, rock, 0.55),
       c2: stone.floor,
       seed: 8,
     });
-    const topTex = texturesFor({
+    // Rock below the surface seen from under it: a darker version of the wall colour.
+    const shadowed = {
       kind: "ground",
       c1: mixRgb(rock, [0, 0, 0], 0.55),
       c2: mixRgb(rock, [0, 0, 0], 0.2),
       period: 5,
       seed: 6,
+    };
+    const fromLook = (part) => ({
+      ...painterSettings(part),
+      c1: hexToRgb(part.c1),
+      c2: hexToRgb(part.c2),
+      seed: 6,
     });
+    const topTex = texturesFor(look.top ? fromLook(look.top) : shadowed);
+    const ceilingTex = texturesFor(look.ceiling ? fromLook(look.ceiling) : shadowed);
     const make = (t, rough) =>
       new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 3, roughness: rough });
-    return { wall: make(wallTex, 0.92), cliff: make(cliffTex, 0.9), top: make(topTex, 1) };
+    return {
+      wall: make(wallTex, look.wall?.rough ?? 0.92),
+      cliff: make(cliffTex, 0.9),
+      top: make(topTex, look.top?.rough ?? 1),
+      ceiling: make(ceilingTex, look.ceiling?.rough ?? 1),
+    };
   });
 }
 
 /** Shared materials for object models. */
 export function objectMaterials(style) {
   const stone = styleStone(style);
-  return cachedMaterial(`objects|${rgbKey(stone.floor)}`, () => {
+  return cachedMaterial(`objects|${styleKey(style)}`, () => {
     const wood = texturesFor({ kind: "plank", c1: hexToRgb("#4a2f17"), c2: hexToRgb("#7a512b"), seed: 21 });
     const statue = texturesFor({ kind: "rock", c1: hexToRgb("#77736b"), c2: hexToRgb("#a7a297"), seed: 23 });
     const dressed = texturesFor({

@@ -1,0 +1,30 @@
+/**
+ * Patch notes shown by the Patch notes button (bottom of the tool rail), newest first. A new entry is
+ * added each time the app is pushed to main, after asking the user what the notes should say (see
+ * CLAUDE.md, "Releasing").
+ *
+ *   { version: "1.1", date: "2026-12-01", title: "optional headline",
+ *     notes: ["A plain line", { heading: "Fixed", items: ["A line under a heading"] }] }
+ */
+export const CHANGELOG = [
+  {
+    version: "1.0",
+    date: "2026-11-28",
+    notes: [
+      "Griddle Map Maker is now live! Make grid battle maps for your games, one 5 ft square at a time, and export them as PNGs for your VTT.",
+      {
+        heading: "What you can do",
+        items: [
+          "Paint rooms, corridors and terrain: water, lava, pits, ice, grass, webs and more.",
+          "Add doors, stairs, pillars, furniture, room numbers and labels.",
+          "Stack levels on top of each other for balconies, pits and multi-floor dungeons.",
+          "Pick from over 30 map styles, from forests and canyons to castles, sewers and frozen citadels.",
+          "Trace a map from a screenshot: drop in a picture and build the floors from it automatically.",
+          "Explore your map in 3D, or walk through it in first person.",
+          "Start from a template, or from the empty room you get on your first visit.",
+          "Save your map to a file and open it again later.",
+        ],
+      },
+    ],
+  },
+];

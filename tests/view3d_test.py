@@ -71,6 +71,19 @@ def main():
         check('3D view draws a scene', img.std() > 12, f'pixel std {img.std():.1f}')
         check('no errors with every terrain and object', not errs, errs[:3])
 
+        # Every map style has its own 3D look: render each one, all without errors and none identical.
+        keys = pg.evaluate("import('./src/data/map-styles.js').then(m => Object.keys(m.MAP_STYLES))")
+        frames = {}
+        for key in keys:
+            pg.evaluate("""k => Promise.all([import('./src/app/state.js'), import('./src/app/events.js')])
+              .then(([s, e]) => { s.editor.map.style = k; e.emit('map'); })""", key)
+            pg.wait_for_timeout(1200)
+            frames[key] = shot(pg, f'style-{key}.png')
+        same = [(a, b) for i, a in enumerate(keys) for b in keys[i + 1:] if np.abs(frames[a] - frames[b]).mean() < 1.5]
+        check(f'all {len(keys)} styles render in 3D, each looking different', not errs and not same, same[:5] or errs[:3])
+        pg.evaluate("""() => Promise.all([import('./src/app/state.js'), import('./src/app/events.js')])
+          .then(([s, e]) => { s.editor.map.style = 'stone'; e.emit('map'); })""")
+
         # Low walls, then edit a blank map from the 3D view. Screen centre looks at the map centre.
         pg.click('#view3d-walls button[data-walls="cut"]')
         pg.click('#new-map'); pg.click('#new-discard'); pg.wait_for_timeout(300); pg.click('#view3d-reset'); pg.wait_for_timeout(800)
