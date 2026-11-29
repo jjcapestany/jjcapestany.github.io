@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, 'eval'))
 from algo import score
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from server import serve
+import mapfile
 t = json.load(open(os.path.join(ROOT, 'eval', 'truth.json')))
 T = np.array(t['cells']).reshape(t['h'], t['w'])
 IMG = open(os.path.join(ROOT, 'eval', 'rfc.webp'), 'rb').read()
@@ -20,7 +21,7 @@ def check(name, cond, info=''):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ') + name, info)
 
 def grid(pg):
-    m = json.loads(pg.evaluate("localStorage.getItem('dmm.map')"))
+    m = mapfile.read(pg.evaluate("localStorage.getItem('dmm.map')"))
     return m, np.array(m['cells']).reshape(m['h'], m['w'])
 
 def build(pg, fname):
@@ -92,11 +93,11 @@ with serve() as url, sync_playwright() as p:
     pg.click('#undo'); pg.click('#undo'); pg.wait_for_timeout(300)
     check('undo reverts height edits', (rises() == 0).all())
     pg.click('#height-mode button[data-mode="paint"]')
-    legacy = {'title': 'Old map', 'w': 10, 'h': 8, 'style': 'blue', 'cells': [1] * 80, 'obj': {}, 'notes': {}}
-    pg.set_input_files('#open-map', files=[{'name': 'old.json', 'mimeType': 'application/json', 'buffer': json.dumps(legacy).encode()}])
+    flat = {'format': 'griddle-map', 'version': 1, 'width': 10, 'height': 8, 'levels': [{'cells': '1*80'}]}
+    pg.set_input_files('#open-map', files=[{'name': 'flat.json', 'mimeType': 'application/json', 'buffer': json.dumps(flat).encode()}])
     pg.wait_for_timeout(700); m, _ = grid(pg)
-    check('maps saved before elevation load flat', m['title'] == 'Old map' and m['cells'] == [1] * 80
-          and len(m['levels']) == 2 and (rises() == 0).all())
+    check('a minimal map file opens with defaults', m['title'] == 'Untitled dungeon' and m['cells'] == [1] * 80
+          and len(m['levels']) == 1 and m['style'] == 'blue' and (rises() == 0).all(), m['file'])
 
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)

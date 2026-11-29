@@ -1,5 +1,6 @@
 /**
- * Browser storage. The keys are unchanged from the first version so existing autosaves still load.
+ * Browser storage. The autosaved map is a map file (src/map/map-file.js), so it follows the same
+ * compatibility rules.
  * Storage can be full, blocked or missing, so every call is wrapped.
  */
 const KEYS = { map: "dmm.map", screenshot: "dmm.refi", screenshotPlacement: "dmm.refm" };

@@ -7,6 +7,7 @@ import json, os, sys
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from server import serve
+import mapfile
 
 ok = True
 def check(name, cond, info=''):
@@ -16,9 +17,29 @@ with serve() as url, sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(accept_downloads=True)
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(url); pg.wait_for_timeout(400)
+    start = mapfile.read(pg.evaluate(
+        "import('./src/map/map-file.js').then(f => import('./src/app/state.js').then(s => f.writeMapFile(s.editor.map)))"))
+    floor = [i for i, c in enumerate(start['cells']) if c == 1]
+    check('first visit starts with one empty 10x8 room', start['title'] == 'Untitled dungeon' and len(floor) == 80
+          and not start['obj'] and len(start['levels']) == 2, f"{start['w']}x{start['h']}, {len(floor)} floor squares")
+    # Open a multi-level test map (tests/fixtures).
+    pg.set_input_files('#open-map', files=[{'name': 'drowned-vault.json', 'mimeType': 'application/json', 'buffer': open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'drowned-vault.json'), 'rb').read()}]); pg.wait_for_timeout(500)
     with pg.expect_download() as d: pg.click('#save-map')
-    f = d.value; m = json.loads(open(f.path(), encoding='utf-8').read())
-    check('Save downloads the map JSON', m['w'] > 0 and len(m['cells']) == m['w'] * m['h'], f.suggested_filename)
+    f = d.value; text = open(f.path(), encoding='utf-8').read(); m = mapfile.read(text)
+    check('Save downloads a version 1 map file', m['file']['format'] == 'griddle-map' and m['file']['version'] == 1
+          and all(len(l['cells']) == m['w'] * m['h'] for l in m['levels']) and len(m['levels']) > 1, f.suggested_filename)
+    # Saving on another level records that level; opening the first file and saving again gives the same file.
+    pg.keyboard.press('PageDown'); pg.wait_for_timeout(200)
+    with pg.expect_download() as d: pg.click('#save-map')
+    other = open(d.value.path(), encoding='utf-8').read()
+    check('the level being edited is saved', json.loads(other)['level'] != json.loads(text)['level'])
+    pg.wait_for_timeout(500)
+    check('the autosave is the same map file', pg.evaluate("localStorage.getItem('dmm.map')") == other)
+    pg.set_input_files('#open-map', files=[{'name': 'm.json', 'mimeType': 'application/json', 'buffer': text.encode()}])
+    pg.wait_for_timeout(500)
+    with pg.expect_download() as d: pg.click('#save-map')
+    again = open(d.value.path(), encoding='utf-8').read()
+    check('a saved map opens back unchanged', again == text, f'{len(text)} bytes')
     # The sample has floors on several levels, so Export asks: whole map or this level only.
     pg.click('#export-png')
     check('export asks whole map or this level', pg.is_visible('input[name="export-scope"][value="level"]'))

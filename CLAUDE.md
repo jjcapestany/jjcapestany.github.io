@@ -19,28 +19,36 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - Browser tests (Python + Playwright, they start their own local server):
   `python tests/browser_test.py` (auto-build accuracy), `python tests/features_test.py [shots_dir]`
   (auto style, tinted floors, Tidy edges + undo, Height tool, object previews), `python tests/download_test.py`
-  (Save/Export), `python tests/view3d_test.py [shots_dir]` (3D view: every terrain/object renders, editing, walking;
+  (Save/Export, map file round trip), `python tests/templates_test.py [shots_dir]` (Templates dialog), `python tests/view3d_test.py [shots_dir]` (3D view: every terrain/object renders, editing, walking;
   software WebGL), `python tests/levels_test.py [shots_dir]` (levels: carving, edits on the current level only,
   no automatic levels, Height tool, open air, 2D darkening, liquids filling up, grates, level
-  switching, old-map conversion, export; 3D stairs walking, doors/pillars fitting the ceiling, indoors/outdoors).
+  switching, opening a multi-level map file, export; 3D stairs walking, doors/pillars fitting the ceiling, indoors/outdoors).
   Setup: `pip install playwright numpy pillow scipy && playwright install chromium`.
 
 ## Compatibility rules (saved maps and autosaves depend on these)
+- Release 1.0 fixed the map file format at **version 1** (`src/map/map-file.js`, documented at its top:
+  `format: "griddle-map"`, `version`, title/width/height/style/top/roomHeight/ground/level, `levels: [{cells, objects}]`
+  with run-length cells like `"0*450 1*12 38"` and objects as `[x, y, type, turns|number|text]`, `notes`).
+  Files from development builds before 1.0 are deliberately not read. Every later version must open 1.0 files:
+  add new features as optional fields (or a trailing `{...}` on an object entry) whose absence means 1.0
+  behaviour; readers ignore what they don't know. Bump `version` only if old readers would misread a file, and
+  keep reading every older version. Opening a newer file loads what it can and says so. The autosave (`dmm.map`)
+  is the same file text.
 - A map cell stores an index into `TERRAINS` (`src/data/terrain.js`): never reorder or remove entries, only append.
-  Rapids (24) is `hidden`: not in the palette, `sanitizeMap` turns it into Water.
+  Rapids (24) is `hidden`: not in the palette, `readMapFile` turns it into Water.
   3D materials (`src/view3d/materials.js` RECIPES) are keyed by terrain *name*: renaming a terrain means renaming its recipe.
-- Map style keys, object keys and the map JSON shape (`title,w,h,style,levels,level,cells,obj,base,roomHeight,top,
-  notes,sample`, see `src/map/model.js`) are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm`
+- Map style keys and object keys are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm`
   (`src/app/storage.js`).
-- Treat loaded JSON as untrusted: everything goes through `sanitizeMap`. Maps saved before levels (one grid with
-  `elev`/`elevStep`, or no `elev` at all) are converted by `levelsFromFlat` at their true heights.
+- The editor's in-memory map (`src/map/model.js`: `w,h,cells,obj,base`, current level in `cells`/`obj`) is not the
+  file format; `serializeMap` copies it for undo only. Save, Open and autosave go through `writeMapFile` /
+  `readMapFile`, which treats loaded JSON as untrusted and validates everything.
 
 ## Levels (`src/map/levels.js`, `src/ui/levels-panel.js`) — this replaced the old per-square elevation
 - Minecraft-style: the map is a stack of 5 ft levels (max 16, and w·h·levels ≤ 600k). Every square of every level
   is ROCK (solid block), AIR (Open air, terrain 38: no floor, drops to the level below) or a floor terrain. Below
   level 0 is solid; above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). New levels are rock.
 - The user's rules: **edits only change the level being edited** (2D and 3D), and **levels are only created when the
-  user adds them** (Add level on top / below). Nothing else may call `ensureLevel` (the sample map does, at setup).
+  user adds them** (Add level on top / below). Nothing else may call `ensureLevel`.
 - The world is rock you carve: `paintSquare` paints the square *on the current level*. Floor on rock digs it out
   plus up to `roomHeight` levels of open air above, within the existing levels (`carveAbove`); floor on open air
   makes a floor on this level (a bridge or filled-in drop); rock fills the square and refills its headroom
@@ -53,8 +61,7 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - 2D view of a level (`levelView` / `surfaceAt`): a cutaway at room height, returned as an old-style flat map
   (`cells` = terrain seen, `elev` = rise in levels, `obj` = objects on what is seen, `elevStep` 5), so
   `src/render/` and `orientation.js` work on it unchanged. Open air shows the floor below as sunken (any depth);
-  rock with a floor on it less than `roomHeight` up shows as a raised ledge; taller is wall. Old maps get a
-  bigger `roomHeight` so their raised areas still show on the ground level.
+  rock with a floor on it less than `roomHeight` up shows as a raised ledge; taller is wall.
 - Height tool (V, `setSurfaceRise`): moves a floor to −2..+2 levels from the current one (paint or fill), rock
   under it, open air over it; the floor or its destination must be on the current level. When the destination
   level doesn't exist it does nothing and the editor says to add one.
@@ -69,7 +76,7 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 
 ## Object rotation (`src/map/orientation.js`)
 - Every object stores `r` = quarter turns clockwise (0-3). Stamping the same object again adds one (full circle
-  after four); right-click removes. Old saves stored `r: true/false`, read as 1/0.
+  after four); right-click removes.
 - `AUTO_ORIENTED_OBJECTS` (doors, bars, stairs, coffin, table, ramp, secret) first line up with their corridor or,
   for stairs/ramps, the cliff they touch; user turns add on top. Painters draw one base orientation (east-west);
   `drawObject` rotates the canvas. The secret door's "S" always stays upright.
@@ -88,15 +95,21 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 ## Code layout
 - `index.html` markup only; `styles.css`; `src/main.js` entry point wiring modules through events.
 - `src/data/` tables: terrains, map styles, objects, terrain-to-style hints.
-- `src/map/` pure map logic (no DOM): `model.js` (create/serialize/sanitize/resize), `levels.js` (levels,
-  carving, level view, Height tool, old-map conversion), `editing.js` (brush, shapes, fill, objects, room numbers),
-  `tidy.js`, `grid.js` (regions, growth, lines), `sample.js`.
+- `src/map/` pure map logic (no DOM): `model.js` (create/undo copies/resize), `map-file.js` (the saved
+  file format), `levels.js` (levels, carving, level view, Height tool), `editing.js` (brush, shapes, fill, objects, room numbers),
+  `tidy.js`, `grid.js` (regions, growth, lines), `starter.js` (first-visit
+  map: one empty 10×8 room on 40×30; New doesn't ask about it while untouched).
 - `src/render/` canvas drawing: `terrain.js` (one painter per pattern), `objects.js` (one painter per object),
   `map-renderer.js` (layers: rock, hatch, terrain, floor grid, walls, objects, labels).
 - `src/autobuild/` screenshot → map, no UI: `image-sampling.js`, `classify.js`, `style-picker.js`.
 - `src/app/` shared state (`state.js`), undo (`history.js`), `events.js` ("map", "history", "tool"), `storage.js`.
 - `src/ui/` DOM: tools, canvas view, pointer/keyboard, palettes, room key, dialogs, files, map controls,
   levels panel, screenshot overlay, auto-build panel. Any manual edit calls `finishAutoBuild()` first.
+- Templates button (`src/ui/templates.js`): ready-made maps listed in `src/data/templates.js`, each a map file
+  wrapped as `export default {...};` in `src/data/templates/` (Prettier skips that folder), loaded only when the
+  dialog opens. Molten Chasm is the only one; descriptions read as a short generic adventure hook.
+  The old example map The Drowned Vault is not a template: it is `tests/fixtures/drowned-vault.json`, a
+  multi-level map for tests. Picking one asks Save/Discard/Cancel like New (`askBeforeReplacing`) and is one undo step.
 - Save/Export use claude.ai's `downloads` capability when present, else a Blob download, else a dialog.
 - 2D drawing is cached (`src/ui/canvas-view.js`): the current level's view (`currentView()`) is painted once into an offscreen image (power-of-two
   scale, max 8192 px a side / 32 Mpx) and frames just copy it plus overlays. The "map" event repaints it all;

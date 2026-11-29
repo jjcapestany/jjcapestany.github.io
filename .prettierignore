@@ -3,3 +3,4 @@ eval
 *.md
 package-lock.json
 vendor
+src/data/templates

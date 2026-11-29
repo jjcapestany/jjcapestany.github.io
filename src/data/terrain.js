@@ -1,6 +1,6 @@
 /**
  * Terrain types. A map cell stores an index into TERRAINS, so saved maps depend on this order:
- * never reorder or remove entries, only append. Hidden entries stay for old saves (see sanitizeMap).
+ * never reorder or remove entries, only append. Hidden entries stay so their indexes stay taken (readMapFile turns them into water).
  *
  * name     label in the palette
  * group    palette section

@@ -601,6 +601,48 @@ main {
   color: var(--muted);
   font-size: 12px;
 }
+.template-list {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+}
+.dialog .template {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px;
+  height: auto;
+  text-align: left;
+  font: inherit;
+  white-space: normal;
+}
+.template:hover {
+  border-color: var(--accent);
+}
+.template-thumb {
+  flex: none;
+  width: 168px;
+  height: 120px;
+  border: 1px solid var(--line);
+}
+.template span {
+  display: grid;
+  gap: 3px;
+}
+.template small {
+  color: var(--muted);
+  font-size: 12px;
+}
+@media (max-width: 480px) {
+  .dialog .template {
+    flex-direction: column;
+  }
+  .template-thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 7 / 5;
+  }
+}
 .dialog img {
   max-width: 100%;
   display: block;

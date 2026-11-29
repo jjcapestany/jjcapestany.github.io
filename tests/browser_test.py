@@ -11,6 +11,7 @@ sys.path.insert(0, os.path.join(ROOT, 'eval'))
 from algo import score
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from server import serve
+import mapfile
 t = json.load(open(os.path.join(ROOT, 'eval', 'truth.json')))
 T = np.array(t['cells']).reshape(t['h'], t['w'])
 with serve() as url, sync_playwright() as p:
@@ -19,7 +20,7 @@ with serve() as url, sync_playwright() as p:
     pg.goto(url); pg.wait_for_timeout(400)
     pg.set_input_files('#screenshot-input', os.path.join(ROOT, 'eval', 'rfc.webp')); pg.wait_for_timeout(1200)
     pg.evaluate("()=>{const a=document.getElementById('auto-columns');a.value=114;a.dispatchEvent(new Event('input'))}"); pg.wait_for_timeout(900)
-    m = json.loads(pg.evaluate("localStorage.getItem('dmm.map')"))
+    m = mapfile.read(pg.evaluate("localStorage.getItem('dmm.map')"))
     o = np.array(m['cells']).reshape(m['h'], m['w'])
     print('accuracy, per-class (recall, precision):', score(o, T))
     print('page errors:', errs or 'none')

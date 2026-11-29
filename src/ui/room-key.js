@@ -9,14 +9,6 @@ export function renderRoomKey(saveSoon) {
   const container = byId("room-key");
   container.textContent = "";
   const { map } = editor;
-  if (map.sample) {
-    container.append(
-      createElement("p", {
-        className: "hint",
-        textContent: "This is a sample map. Press New to start your own.",
-      }),
-    );
-  }
   const numbers = roomNumbers(map);
   if (!numbers.length) {
     container.append(

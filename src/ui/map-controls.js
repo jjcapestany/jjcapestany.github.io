@@ -7,6 +7,7 @@ import { createBlankMap, resizeMap } from "../map/model.js";
 import { clamp } from "../map/grid.js";
 import { tidyEdges } from "../map/tidy.js";
 import { levelCount, floorSquares, layerOf } from "../map/levels.js";
+import { isStarterMap } from "../map/starter.js";
 import { styleOf } from "../render/map-renderer.js";
 import { byId, createElement, showToast } from "./dom.js";
 import { openDialog, closeDialog, dialogButtons } from "./dialogs.js";
@@ -52,25 +53,29 @@ function resize() {
   fitView();
 }
 
-/** True when the map has nothing worth keeping: no floors and no objects on any level. */
+/** True when the map has nothing worth keeping: no floors and no objects on any level, or the untouched starter room. */
 function isBlank(map) {
+  if (isStarterMap(map)) return true;
   for (let z = 0; z < levelCount(map); z++) {
     if (floorSquares(map, z) || Object.keys(layerOf(map, z).obj).length) return false;
   }
   return true;
 }
 
-/** New: asks what to do with the current map (Save, Discard, Cancel) unless it is blank. */
-function newMap() {
+/**
+ * Runs `replace` once the user has decided what happens to the current map (Save, Discard, Cancel);
+ * right away when the map is blank.
+ */
+export function askBeforeReplacing(heading, replace) {
   if (isBlank(editor.map)) {
-    startBlankMap();
+    replace();
     return;
   }
   openDialog((box) => {
     const button = (id, textContent, onclick, className = "") =>
       createElement("button", { id, textContent, onclick, className });
     box.append(
-      createElement("h3", { textContent: "Start a new map?" }),
+      createElement("h3", { textContent: heading }),
       createElement("p", {
         textContent: `What should happen to "${editor.map.title}"? Saving downloads it as a .json file you can Open later.`,
       }),
@@ -78,7 +83,7 @@ function newMap() {
         button("new-cancel", "Cancel", closeDialog),
         button("new-discard", "Discard", () => {
           closeDialog();
-          startBlankMap();
+          replace();
         }),
         button(
           "new-save",
@@ -86,7 +91,7 @@ function newMap() {
           async () => {
             closeDialog();
             await saveMap();
-            startBlankMap();
+            replace();
           },
           "primary",
         ),
@@ -95,6 +100,8 @@ function newMap() {
     box.querySelector("#new-save").focus();
   });
 }
+
+const newMap = () => askBeforeReplacing("Start a new map?", startBlankMap);
 
 function startBlankMap() {
   finishAutoBuild();

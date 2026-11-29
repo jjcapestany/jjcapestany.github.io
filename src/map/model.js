@@ -1,7 +1,5 @@
 /**
- * The map data model.
- *
- * A map is a plain JSON-serialisable object (this is also the saved file format):
+ * The map data model, as the editor holds it (the saved file format is in map-file.js):
  *   title      string
  *   w, h       size in squares
  *   style      key into MAP_STYLES
@@ -14,26 +12,12 @@
  *   roomHeight levels of open space carved above a painted floor (ROOM_HEIGHTS)
  *   top        what is above the top level: "indoors" (rock ceiling) or "outdoors" (sky)
  *   notes      { roomNumber: text }, shared by all levels
- *   sample     true for the built-in example map
  *
- * The short property names are kept for compatibility with saved maps. Maps saved before levels
- * (cells + per-square elev/elevStep) are converted to levels at their true heights when loaded.
+ * serializeMap/deserializeMap copy this state as-is for undo; they are not the file format.
  */
-import { MAP_SIZE, MAX_TITLE_LENGTH, MAX_LABEL_LENGTH, MAX_NOTE_LENGTH } from "../constants.js";
-import { TERRAINS, ROCK, WATER } from "../data/terrain.js";
-import { MAP_STYLES, DEFAULT_STYLE } from "../data/map-styles.js";
-import { OBJECT_LABELS, ROOM_NUMBER, TEXT_LABEL } from "../data/objects.js";
-import { userTurns } from "./orientation.js";
-import {
-  ROOM_HEIGHTS,
-  DEFAULT_ROOM_HEIGHT,
-  TOPS,
-  MAX_LEVELS,
-  blankLayer,
-  maxLevelsFor,
-  resizeStoredLevels,
-  levelsFromFlat,
-} from "./levels.js";
+import { ROCK } from "../data/terrain.js";
+import { DEFAULT_STYLE } from "../data/map-styles.js";
+import { DEFAULT_ROOM_HEIGHT, blankLayer, maxLevelsFor, resizeStoredLevels } from "./levels.js";
 
 export const DEFAULT_TITLE = "Untitled dungeon";
 
@@ -99,101 +83,6 @@ export function resizeMap(map, width, height) {
   while (resized.levels.length > maxLevelsFor(resized) && resized.level < resized.levels.length - 1)
     resized.levels.pop();
   return resized;
-}
-
-/** Validates terrain indexes (retired hidden terrain becomes water). */
-function cleanCells(cells) {
-  return cells.map((value) => {
-    const terrain = value | 0;
-    if (terrain < 0 || terrain >= TERRAINS.length) return ROCK;
-    return TERRAINS[terrain].hidden ? WATER : terrain;
-  });
-}
-
-/** Validates objects: known types only, text length-limited. */
-function cleanObjects(data, width, height) {
-  const obj = {};
-  if (!data || typeof data !== "object") return obj;
-  for (const key in data) {
-    const item = data[key];
-    if (!/^\d+,\d+$/.test(key) || !item) continue;
-    const { x, y } = parseCellKey(key);
-    if (x >= width || y >= height) continue;
-    if (item.t === ROOM_NUMBER) {
-      const number = item.n | 0;
-      if (number > 0) obj[key] = { t: ROOM_NUMBER, n: number };
-    } else if (item.t === TEXT_LABEL) {
-      const text = String(item.text || "").slice(0, MAX_LABEL_LENGTH);
-      if (text) obj[key] = { t: TEXT_LABEL, text };
-    } else if (Object.hasOwn(OBJECT_LABELS, item.t)) {
-      obj[key] = { t: item.t, r: userTurns(item) };
-    }
-  }
-  return obj;
-}
-
-/**
- * Validates data loaded from a file or storage (treat it as untrusted) and returns a clean map,
- * or null if it isn't a map. Unknown objects are dropped, text is length-limited, retired terrain
- * (hidden entries) is converted to water, and maps from before levels are converted.
- */
-export function sanitizeMap(data) {
-  if (!data || typeof data !== "object") return null;
-  const width = data.w | 0;
-  const height = data.h | 0;
-  const validSize = (n) => n >= MAP_SIZE.min && n <= MAP_SIZE.max;
-  if (!validSize(width) || !validSize(height)) return null;
-  const size = width * height;
-  if (!Array.isArray(data.cells) || data.cells.length !== size) return null;
-
-  const map = createBlankMap(width, height);
-  map.title = String(data.title || DEFAULT_TITLE).slice(0, MAX_TITLE_LENGTH);
-  map.style = Object.hasOwn(MAP_STYLES, data.style) ? data.style : DEFAULT_STYLE;
-  if (TOPS.includes(data.top)) map.top = data.top;
-
-  const cells = cleanCells(data.cells);
-  const obj = cleanObjects(data.obj, width, height);
-  const limit = Math.min(MAX_LEVELS, maxLevelsFor(map));
-  if (Array.isArray(data.levels) && data.levels.length > 0) {
-    const count = Math.min(limit, data.levels.length);
-    const current = Math.max(0, Math.min(count - 1, data.level | 0));
-    map.levels = Array.from({ length: count }, (_, z) => {
-      if (z === current) return {};
-      const layer = data.levels[z];
-      const valid = layer && Array.isArray(layer.cells) && layer.cells.length === size;
-      return valid
-        ? { cells: cleanCells(layer.cells), obj: cleanObjects(layer.obj, width, height) }
-        : blankLayer(width, height);
-    });
-    map.level = current;
-    map.cells = cells;
-    map.obj = obj;
-    map.base = Math.max(0, Math.min(count - 1, data.base | 0));
-    if (ROOM_HEIGHTS.includes(data.roomHeight)) map.roomHeight = data.roomHeight;
-  } else {
-    // A map from before levels: elevation becomes stacked blocks at the true height.
-    const elev = Array.isArray(data.elev) && data.elev.length === size ? data.elev : null;
-    const step = data.elevStep === 5 ? 5 : 10;
-    const clean = elev && elev.map((value) => Math.max(-2, Math.min(3, value | 0)));
-    const { layers, base, roomHeight } = levelsFromFlat(cells, clean, step, width, height, obj);
-    const kept = layers.slice(0, limit);
-    map.base = Math.min(base, kept.length - 1);
-    map.roomHeight = roomHeight;
-    map.levels = kept;
-    map.level = map.base;
-    map.cells = kept[map.base].cells;
-    map.obj = kept[map.base].obj;
-    map.levels[map.base] = {};
-  }
-
-  if (data.notes && typeof data.notes === "object") {
-    for (const room in data.notes) {
-      if (/^\d+$/.test(room)) map.notes[room] = String(data.notes[room]).slice(0, MAX_NOTE_LENGTH);
-    }
-  }
-
-  if (data.sample) map.sample = true;
-  return map;
 }
 
 /** A safe file name (without extension) from the map title. */

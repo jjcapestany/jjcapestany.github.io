@@ -1,7 +1,6 @@
 """Checks the block levels in headless Chromium: carving rooms (headroom, erasing refills), edits
 staying on the current level, levels only added by hand, the Height tool, open air,
-switching/adding/deleting levels, the 2D darkening of other levels, old elevation maps converting at their true
-heights, the level view and export, and in 3D: walking up stairs to the next level (the editor
+switching/adding/deleting levels, the 2D darkening of other levels, a multi-level map file opening, the level view and export, and in 3D: walking up stairs to the next level (the editor
 follows), falling down a drop, doors walled up to the ceiling, pillars reaching it, and indoors vs
 outdoors.
 Run: pip install playwright numpy pillow && playwright install chromium
@@ -13,6 +12,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from server import serve
+import mapfile
 
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 ok = True
@@ -39,7 +39,7 @@ def ev(pg, js):
 
 def saved(pg):
     pg.wait_for_timeout(450)
-    return json.loads(pg.evaluate("localStorage.getItem('dmm.map')"))
+    return mapfile.read(pg.evaluate("localStorage.getItem('dmm.map')"))
 
 def canvas_point(pg, x, y):
     v = pg.evaluate("import('./src/app/state.js').then(m => ({...m.view}))")
@@ -178,32 +178,34 @@ def main():
         after = ev(pg, "return JSON.stringify(T.map().levels.map((_, z) => T.levels.layerOf(T.map(), z).cells))")
         check('levels survive a reload', before == after)
 
-        # --- Old maps: elevation converts to blocks at the true height.
+        # --- A multi-level map file: a hall on the ground level, a dais one level up, a pool one level down.
         w, h = 12, 8
-        cells = [0] * (w * h); elev = [0] * (w * h)
+        z0, z1, z2 = [ROCK] * (w * h), [ROCK] * (w * h), [ROCK] * (w * h)
         for y in range(2, 6):
-            for x in range(1, 11): cells[y * w + x] = 1
-        for y in range(2, 6):
-            for x in range(7, 11): elev[y * w + x] = 1   # a 10 ft dais
-        elev[3 * w + 2] = -1; cells[3 * w + 2] = 2      # a pool 10 ft down
-        old = {'title': 'Old', 'w': w, 'h': h, 'style': 'stone', 'cells': cells, 'elev': elev, 'elevStep': 10,
-               'obj': {'8,3': {'t': 'chest', 'r': 0}, '4,4': {'t': 'num', 'n': 1}}, 'notes': {'1': 'Hall'}}
-        pg.evaluate("m => localStorage.setItem('dmm.map', JSON.stringify(m))", old)
+            for x in range(1, 11):
+                dais = x >= 7
+                z1[y * w + x] = ROCK if dais else FLOOR
+                z2[y * w + x] = FLOOR if dais else AIR
+        z1[3 * w + 2] = AIR; z0[3 * w + 2] = WATER
+        text = mapfile.write('Hall', w, h, [{'cells': z0}, {'cells': z1, 'obj': {'4,4': {'t': 'num', 'n': 1}}},
+                                            {'cells': z2, 'obj': {'8,3': {'t': 'chest', 'r': 3}}}],
+                             level=1, ground=1, notes={'1': 'Hall'})
+        pg.evaluate("t => localStorage.setItem('dmm.map', t)", text)
         pg.reload(); pg.wait_for_timeout(500); ev(pg, JS_HELPERS)
         m = ev(pg, """const m = T.map(); const v = T.levels.levelView(m);
-          return {base: m.base, level: m.level, h: m.roomHeight, n: m.levels.length,
-                  dais: v.elev[3*v.w+8], pool: v.elev[3*v.w+2], chest: !!v.obj['8,3'], num: !!v.obj['4,4'],
-                  daisCol: T.column(8, 3), notes: m.notes}""")
-        check('old elevation converts at true height (10 ft = 2 levels)',
-              m['base'] == 2 and m['level'] == 2 and m['dais'] == 2 and m['pool'] == -2, m)
-        check('old raised areas still show on the ground view', m['h'] == 3 and m['chest'] and m['num'], m)
-        check('a dais is solid rock under its floor', m['daisCol'][:5] == [ROCK, ROCK, ROCK, ROCK, FLOOR], m['daisCol'])
+          return {base: m.base, level: m.level, n: m.levels.length, dais: v.elev[3*v.w+8], pool: v.elev[3*v.w+2],
+                  chest: m.levels[2].obj['8,3'], num: m.obj['4,4'], daisCol: T.column(8, 3), notes: m.notes}""")
+        check('a map file opens on its level', m['base'] == 1 and m['level'] == 1 and m['n'] == 3
+              and m['dais'] == 1 and m['pool'] == -1, m)
+        check('objects and notes load on their levels', m['chest'] == {'t': 'chest', 'r': 3}
+              and m['num'] == {'t': 'num', 'n': 1} and m['notes'] == {'1': 'Hall'}, m)
+        check('a dais is solid rock under its floor', m['daisCol'] == [ROCK, ROCK, FLOOR], m['daisCol'])
 
         # --- Export: the level view, named after the level when floors sit on several levels.
         pg.click('#export-png')
         with pg.expect_download() as dl:
             pg.click('#export-go')
-        check('export names the level', dl.value.suggested_filename == 'Old - level Ground.png', dl.value.suggested_filename)
+        check('export names the level', dl.value.suggested_filename == 'Hall - level Ground.png', dl.value.suggested_filename)
 
         # --- 3D: stairs up a 5 ft ledge, walking follows the level, doors and pillars meet the ceiling.
         built = ev(pg, """

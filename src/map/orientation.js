@@ -12,8 +12,8 @@ import { isOpen, elevationAt } from "./model.js";
 
 export const QUARTER_TURNS = 4;
 
-/** Quarter turns the user gave an object (old saves stored true for one turn). */
-export const userTurns = (item) => (typeof item.r === "number" ? item.r & 3 : item.r ? 1 : 0);
+/** Quarter turns the user gave an object. */
+export const userTurns = (item) => (item.r | 0) & 3;
 
 /** The next quarter turn clockwise, wrapping back to 0 after a full circle. */
 export const nextTurn = (item) => (userTurns(item) + 1) % QUARTER_TURNS;

@@ -2,8 +2,9 @@
 import { CELL, EXPORT_PADDING } from "../constants.js";
 import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
-import { recordUndo, snapshot } from "../app/history.js";
-import { sanitizeMap, mapFileName } from "../map/model.js";
+import { recordUndo } from "../app/history.js";
+import { mapFileName } from "../map/model.js";
+import { readMapFile, writeMapFile, isNewerFile } from "../map/map-file.js";
 import { levelView, wholeMapView, levelLabel, floorSquares, levelCount } from "../map/levels.js";
 import { renderMap, styleOf } from "../render/map-renderer.js";
 import { byId, createElement, showToast } from "./dom.js";
@@ -112,7 +113,7 @@ async function offerFile(fileName, data, isImage) {
 
 /** Saves the map as a .json file; the returned promise settles once the file has been offered. */
 export function saveMap() {
-  return offerFile(`${mapFileName(editor.map)}.json`, snapshot(), false);
+  return offerFile(`${mapFileName(editor.map)}.json`, writeMapFile(editor.map), false);
 }
 
 /** Last export choice this session: "whole" map (every level) or "level" (this level, neighbours darker). */
@@ -200,12 +201,13 @@ function renderPng(scope, multiLevel) {
 }
 
 export function openMapJson(text) {
-  let map = null;
+  let data = null;
   try {
-    map = sanitizeMap(JSON.parse(text));
+    data = JSON.parse(text);
   } catch {
-    map = null;
+    data = null;
   }
+  const map = readMapFile(data);
   if (!map) {
     showToast("That file isn't a map from this tool");
     return;
@@ -215,7 +217,11 @@ export function openMapJson(text) {
   editor.map = map;
   emit("map");
   fitView();
-  showToast("Map opened");
+  showToast(
+    isNewerFile(data)
+      ? "Map opened. It was saved by a newer version, so some parts may be missing."
+      : "Map opened",
+  );
 }
 
 export function initFiles() {

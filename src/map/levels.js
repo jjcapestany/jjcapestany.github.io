@@ -355,34 +355,3 @@ export function openSquares(map, z) {
 export function floorSquares(map, z) {
   return layerOf(map, z).cells.reduce((n, terrain) => n + isFloorTerrain(terrain), 0);
 }
-
-/* ---------- old maps ---------- */
-
-/**
- * Turns a map saved before levels (one grid with per-square elevation in elevStep-ft steps) into
- * levels at the true heights: each open square's floor sits on rock at its height, with open air
- * above it up to a shared ceiling. The room height grows so raised areas still show on the ground.
- */
-export function levelsFromFlat(cells, elev, elevStep, w, h, obj) {
-  const perLevel = elevStep === 10 ? 2 : 1;
-  const rises = cells.map((terrain, i) => (terrain === ROCK ? 0 : (elev?.[i] | 0) * perLevel));
-  const lowest = Math.min(0, ...rises);
-  const highest = Math.max(0, ...rises);
-  const roomHeight = ROOM_HEIGHTS.find((height) => height > highest) ?? ROOM_HEIGHTS.at(-1);
-  const base = -lowest;
-  const count = Math.max(2, Math.min(MAX_LEVELS, base + highest + Math.max(roomHeight, DEFAULT_ROOM_HEIGHT)));
-  const layers = Array.from({ length: count }, () => blankLayer(w, h, ROCK));
-  cells.forEach((terrain, i) => {
-    if (terrain === ROCK) return;
-    const floor = Math.min(count - 1, base + rises[i]);
-    layers[floor].cells[i] = terrain;
-    for (let z = floor + 1; z < count; z++) layers[z].cells[i] = AIR;
-  });
-  for (const k in obj) {
-    const [x, y] = k.split(",").map(Number);
-    const i = y * w + x;
-    const level = i < cells.length && cells[i] !== ROCK ? Math.min(count - 1, base + rises[i]) : base;
-    layers[level].obj[k] = obj[k];
-  }
-  return { layers, base, roomHeight };
-}

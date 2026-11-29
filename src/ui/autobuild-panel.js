@@ -51,7 +51,7 @@ const session = {
   active: false,
   /** Map snapshot from before the session; every rebuild starts from it. */
   baseSnapshot: null,
-  /** Drop existing objects on rebuild (the base was the sample map or had none). */
+  /** Drop existing objects on rebuild (the base map had none). */
   clearObjects: false,
   columns: 50,
   /** Cached sampleImage() result for the current column count. */
@@ -106,7 +106,6 @@ function rebuild() {
     const { x, y } = parseCellKey(key);
     if (!inBounds(map, x, y)) delete map.obj[key];
   }
-  delete map.sample;
   editor.map = map;
 
   fitScreenshotToMap();
@@ -131,9 +130,8 @@ export function startAutoBuild() {
   if (!reference.image) return;
   if (session.active) finishAutoBuild();
   recordUndo();
-  if (editor.map.sample) editor.map.title = "New dungeon";
   session.baseSnapshot = snapshot();
-  session.clearObjects = Boolean(editor.map.sample) || !Object.keys(editor.map.obj).length;
+  session.clearObjects = !Object.keys(editor.map.obj).length;
   Object.assign(session, {
     active: true,
     pickingColour: false,

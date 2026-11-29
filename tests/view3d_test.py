@@ -10,6 +10,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from server import serve
+import mapfile
 
 SHOTS = sys.argv[1] if len(sys.argv) > 1 else None
 ok = True
@@ -20,8 +21,8 @@ OBJECTS = ['door', 'secret', 'bars', 'stairs', 'pillar', 'statue', 'chest', 'tra
            'portal', 'brazier', 'crate', 'barrel', 'tree', 'boulder', 'coffin', 'table', 'lever', 'ramp']
 
 def showcase_map():
-    """A 40x30 map: a row of rooms, one per terrain (indexes 1..37 and 39), a raised platform with stairs and
-    a ramp, and every object on plain floor."""
+    """A 40x30 map file: a row of rooms, one per terrain (indexes 1..37 and 39), a platform one level up with
+    stairs and a ramp, and every object on plain floor. Levels: 0 ground, 1 the platform, 2 headroom."""
     w, h = 40, 30
     cells = [0] * (w * h); elev = [0] * (w * h); obj = {}
     def put(x, y, t, e=0): cells[y * w + x] = t; elev[y * w + x] = e
@@ -32,17 +33,21 @@ def showcase_map():
     for y in range(14, 28):
         for x in range(1, 39): put(x, y, 1)
     for y in range(16, 21):
-        for x in range(28, 36): put(x, y, 1, 2)
+        for x in range(28, 36): put(x, y, 1, 1)
     obj['27,18'] = {'t': 'stairs', 'r': 0}
     obj['31,21'] = {'t': 'ramp', 'r': 0}
     for i, t in enumerate(o for o in OBJECTS if o not in ('stairs', 'ramp')):
         obj[f'{2 + (i % 12) * 2},{16 + (i // 12) * 3}'] = {'t': t, 'r': i % 4}
     obj['5,26'] = {'t': 'num', 'n': 1}
-    return {'title': '3D test', 'w': w, 'h': h, 'style': 'stone', 'cells': cells, 'elev': elev, 'elevStep': 10,
-            'obj': obj, 'notes': {}}
+    levels = [[0] * (w * h) for _ in range(3)]
+    for i, t in enumerate(cells):
+        if not t: continue
+        levels[elev[i]][i] = t
+        for z in range(elev[i] + 1, 3): levels[z][i] = 38   # open air above
+    return mapfile.write('3D test', w, h, [{'cells': levels[0], 'obj': obj}, {'cells': levels[1]}, {'cells': levels[2]}])
 
 def saved(pg):
-    return json.loads(pg.evaluate("localStorage.getItem('dmm.map')"))
+    return mapfile.read(pg.evaluate("localStorage.getItem('dmm.map')"))
 
 def shot(pg, name):
     png = pg.locator('#view3d-canvas').screenshot()
@@ -57,7 +62,7 @@ def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' else None)
         pg.goto(url); pg.wait_for_timeout(300)
-        pg.evaluate("m => localStorage.setItem('dmm.map', JSON.stringify(m))", showcase_map())
+        pg.evaluate("t => localStorage.setItem('dmm.map', t)", showcase_map())
         pg.reload(); pg.wait_for_timeout(500)
 
         pg.click('#toggle-3d'); pg.wait_for_timeout(3000)

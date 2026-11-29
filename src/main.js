@@ -1,13 +1,12 @@
 /**
- * Griddle Map Maker entry point: loads the saved map (or the sample), wires the UI modules together
+ * Griddle Map Maker entry point: loads the saved map (or the starter room), wires the UI modules together
  * through the event hub and restores the last screenshot.
  */
 import { editor } from "./app/state.js";
 import { on } from "./app/events.js";
-import { snapshot } from "./app/history.js";
 import { autosaveMap, loadSavedMap } from "./app/storage.js";
-import { sanitizeMap } from "./map/model.js";
-import { createSampleMap } from "./map/sample.js";
+import { readMapFile, writeMapFile } from "./map/map-file.js";
+import { createStarterMap } from "./map/starter.js";
 import { initTools, setTool, setBrush } from "./ui/tools.js";
 import { initCanvasView, invalidateMapImage, requestRedraw, updateStatus } from "./ui/canvas-view.js";
 import { renderPalettes, renderStylePicker } from "./ui/palettes.js";
@@ -20,10 +19,11 @@ import { initAutobuildPanel, syncControls as syncAutobuildControls } from "./ui/
 import { initPointer } from "./ui/pointer.js";
 import { initViewSwitch } from "./ui/view-switch.js";
 import { initLevelsPanel, syncLevelControls } from "./ui/levels-panel.js";
+import { initTemplates } from "./ui/templates.js";
 
-const saveSoon = () => autosaveMap(snapshot);
+const saveSoon = () => autosaveMap(() => writeMapFile(editor.map));
 
-editor.map = sanitizeMap(loadSavedMap()) || createSampleMap();
+editor.map = readMapFile(loadSavedMap()) || createStarterMap();
 
 // Palettes are drawn in the map's style, so repaint them only when the style changes.
 let paletteStyle = null;
@@ -56,6 +56,7 @@ initTools();
 initCanvasView();
 initDialogs();
 initFiles();
+initTemplates();
 initMapControls(saveSoon);
 initScreenshotControls();
 initAutobuildPanel();
