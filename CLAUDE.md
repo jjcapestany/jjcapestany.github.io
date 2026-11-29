@@ -4,6 +4,10 @@ A static web app for making grid-based D&D battle maps, mainly by recreating Wor
 Plain ES modules, no build step, no runtime dependencies besides Google Fonts and three.js, which is vendored
 (`vendor/three/three.module.min.js`, r170, mapped to `"three"` by the import map in `index.html`). 1 square = 5 ft.
 Deployed to GitHub Pages (isthisagrilledcheese.com) by `.github/workflows/static.yml` on every push to `main`.
+The deploy appends `?v=<commit>` to every relative module import, `main.js`, `styles.css` and the three.js import
+map entry, because Pages caches .js for hours and a deploy otherwise mixes old and new modules. Keep imports as
+plain relative `"./x.js"` strings (static or `import("./x.js")`) so the stamp step catches them; it fails the
+deploy if any are missed.
 
 It was first built in a Claude chat as a single-file claude.ai artifact, then split into modules here.
 
