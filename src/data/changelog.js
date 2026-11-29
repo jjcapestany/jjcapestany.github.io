@@ -8,6 +8,11 @@
  */
 export const CHANGELOG = [
   {
+    version: "1.0.1",
+    date: "2026-11-28",
+    notes: ["New logo!"],
+  },
+  {
     version: "1.0",
     date: "2026-11-28",
     notes: [

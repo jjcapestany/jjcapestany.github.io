@@ -1,4 +1,4 @@
-# Griddle Map Maker
+# Griddlemaps
 
 A static web app for making grid-based D&D battle maps, including tracing them from dungeon map screenshots.
 Keep it generic: no references to specific games or their dungeons in the UI, data or docs.
@@ -9,6 +9,11 @@ The deploy appends `?v=<commit>` to every relative module import, `main.js`, `st
 map entry, because Pages caches .js for hours and a deploy otherwise mixes old and new modules. Keep imports as
 plain relative `"./x.js"` strings (static or `import("./x.js")`) so the stamp step catches them; it fails the
 deploy if any are missed.
+
+Logo: a toast slice with grid-line grill marks. `favicon.svg` is the icon (also `favicon-32.png`, `apple-touch-icon.png`);
+`logo.svg` / `logo-dark.svg` add the name "Griddlemaps" below it, `logo-wide.svg` / `logo-wide-dark.svg` to its right;
+`wordmark.svg` is the name alone (the header masks it with a theme colour). All set in Fredoka SemiBold (OFL) and converted to
+outlines so it needs no font. The map file format keeps `format: "griddle-map"` (files depend on it).
 
 It was first built in a Claude chat as a single-file claude.ai artifact, then split into modules here.
 

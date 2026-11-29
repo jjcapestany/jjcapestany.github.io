@@ -1,4 +1,4 @@
-/* Griddle Map Maker. Tool rail left, map in the middle, settings on the right; stacks under 760px. */
+/* Griddlemaps. Tool rail left, map in the middle, settings on the right; stacks under 760px. */
 
 :root {
   color-scheme: light dark;
@@ -126,6 +126,26 @@ h1 {
   font: 700 14px/1 var(--font);
   margin: 0;
   white-space: nowrap;
+}
+/* logo: toast icon + the name, drawn by masking wordmark.svg so it takes the theme colour */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.logo img {
+  display: block;
+}
+.wordmark {
+  --wordmark: light-dark(#7a3812, #f2b84b);
+  display: block;
+  height: 16px;
+  aspect-ratio: 230.27 / 37.44;
+  background: var(--wordmark);
+  -webkit-mask: url("wordmark.svg") center / contain no-repeat;
+  mask: url("wordmark.svg") center / contain no-repeat;
+  overflow: hidden;
+  text-indent: 110%;
 }
 .brand {
   display: flex;

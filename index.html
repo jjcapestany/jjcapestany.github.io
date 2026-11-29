@@ -3,7 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Griddle Map Maker</title>
+    <title>Griddlemaps</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="styles.css" />
     <script type="importmap">
       { "imports": { "three": "./vendor/three/three.module.min.js" } }
@@ -13,7 +16,9 @@
   <body>
     <header class="app-header">
       <div class="brand">
-        <h1>Griddle Map Maker</h1>
+        <h1 class="logo">
+          <img src="favicon.svg" alt="" width="26" height="26" /><span class="wordmark">Griddlemaps</span>
+        </h1>
         <input id="map-title" aria-label="Map name" maxlength="80" />
       </div>
       <div class="actions">
