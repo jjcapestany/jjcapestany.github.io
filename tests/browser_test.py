@@ -1,4 +1,4 @@
-"""Loads index.html in headless Chromium, uploads the Ragefire Chasm screenshot,
+"""Loads index.html in headless Chromium, uploads the reference screenshot (eval/rfc.webp),
 sets 114 squares and scores the auto-built map against eval/truth.json.
 Run: pip install playwright numpy pillow scipy && playwright install chromium
      python tests/browser_test.py"""

@@ -104,7 +104,7 @@ export const TERRAINS = [
     group: "Wild",
     pattern: "web",
     marks: ["#7f858f", "#555"],
-    note: "Webs: difficult terrain, may restrain",
+    note: "Webs fill the space: difficult terrain, may restrain",
   },
   {
     name: "Crystal",
@@ -130,12 +130,12 @@ export const TERRAINS = [
     note: "Plague slime: poison damage on contact",
   },
   {
-    name: "Fel",
+    name: "Green lava",
     group: "Fire",
-    pattern: "flames",
+    pattern: "lavadots",
     fill: ["#38c95a", "#d9d9d9"],
-    marks: ["#0b5d25", "#000"],
-    note: "Fel fire: fire damage on entry",
+    marks: ["#c6ffa3", "#000"],
+    note: "Green lava: fire damage on entry",
   },
   {
     name: "Void",
@@ -300,6 +300,14 @@ export const TERRAINS = [
     group: "Basic",
     pattern: "air",
     note: "Open air: no floor here, it drops to the level below",
+  },
+  {
+    name: "Blue lava",
+    group: "Fire",
+    pattern: "lavadots",
+    fill: ["#2f7fe0", "#d9d9d9"],
+    marks: ["#b8ecff", "#000"],
+    note: "Blue lava: fire damage on entry",
   },
 ];
 

@@ -1,6 +1,7 @@
-# Dungeon Map Maker
+# Griddle Map Maker
 
-A static web app for making grid-based D&D battle maps, mainly by recreating World of Warcraft dungeons.
+A static web app for making grid-based D&D battle maps, including tracing them from dungeon map screenshots.
+Keep it generic: no references to specific games or their dungeons in the UI, data or docs.
 Plain ES modules, no build step, no runtime dependencies besides Google Fonts and three.js, which is vendored
 (`vendor/three/three.module.min.js`, r170, mapped to `"three"` by the import map in `index.html`). 1 square = 5 ft.
 Deployed to GitHub Pages (isthisagrilledcheese.com) by `.github/workflows/static.yml` on every push to `main`.
@@ -27,6 +28,7 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 ## Compatibility rules (saved maps and autosaves depend on these)
 - A map cell stores an index into `TERRAINS` (`src/data/terrain.js`): never reorder or remove entries, only append.
   Rapids (24) is `hidden`: not in the palette, `sanitizeMap` turns it into Water.
+  3D materials (`src/view3d/materials.js` RECIPES) are keyed by terrain *name*: renaming a terrain means renaming its recipe.
 - Map style keys, object keys and the map JSON shape (`title,w,h,style,levels,level,cells,obj,base,roomHeight,top,
   notes,sample`, see `src/map/model.js`) are stored in files. localStorage keys `dmm.map`, `dmm.refi`, `dmm.refm`
   (`src/app/storage.js`).
@@ -59,8 +61,11 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - Objects, room numbers and labels go on the current level only (`objectsAt` = `map.obj`); stamping an object
   where this level has no floor (rock, or a drop) makes a floor there first.
 - Room numbers count across all levels; switching levels is not an undo step (snapshots include `level`).
-- Page Up/Down switch levels. Export PNG is the current level's view, named "Title - level +10 ft.png" when floors
-  sit on more than one level.
+- Page Up/Down switch levels. Export PNG (`src/ui/files.js`): when floors sit on more than one level it asks
+  **Whole map** (`wholeMapView`: the current level's view, and where that is rock, the highest floor in the column
+  on any level) or **Only this level** (the editor's `levelView`, neighbouring levels darkened), named "Title - level +10 ft.png" /
+  "... only.png". Whole-map exports are not darkened (`renderMap(..., { shade: false })`).
+  The editor (and "Only this level" exports) outline the current level's floors in yellow.
 
 ## Object rotation (`src/map/orientation.js`)
 - Every object stores `r` = quarter turns clockwise (0-3). Stamping the same object again adds one (full circle
@@ -71,7 +76,7 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 
 ## Cliffs and stairs in 2D (`src/render/elevation.js`)
 - Drawn from the level view's `elev`: every floor not on the current level (drops and ledges alike) gets the
-  same dark shade, over its terrain and objects, so the level being edited stands out (export too); cliff lines
+  same dark shade, over its terrain and objects, so the level being edited stands out (editor and "Only this level" exports, not "Whole map"; both also get the yellow current-level outline, `strokeLevelOutline`); cliff lines
   between open squares of different height with ticks on the low side (longer for bigger drops, capped at 4
   levels). No height numbers on the map (the user doesn't want
   them); the status bar shows the level and a square's rise.
@@ -82,7 +87,7 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 
 ## Code layout
 - `index.html` markup only; `styles.css`; `src/main.js` entry point wiring modules through events.
-- `src/data/` tables: terrains, map styles, objects, style-matching keywords.
+- `src/data/` tables: terrains, map styles, objects, terrain-to-style hints.
 - `src/map/` pure map logic (no DOM): `model.js` (create/serialize/sanitize/resize), `levels.js` (levels,
   carving, level view, Height tool, old-map conversion), `editing.js` (brush, shapes, fill, objects, room numbers),
   `tidy.js`, `grid.js` (regions, growth, lines), `sample.js`.
@@ -100,9 +105,9 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
   `drawMap(..., area)` draws only the visible squares.
 
 ## Auto-build algorithm (`src/autobuild/classify.js`)
-Modes: **WoW map** (`parchment`, auto-selected when the image median looks like parchment), Brightness (Otsu
+Modes: **Parchment** (`parchment`, auto-selected when the image median looks like parchment), Brightness (Otsu
 cutoff, border-based invert guess), Colour (click a floor spot, RGB distance).
-Image is resampled to 4×4 pixels per square. WoW-map mode, tuned on Ragefire Chasm vs the user's hand-made map:
+Image is resampled to 4×4 pixels per square. Parchment mode, tuned on the reference screenshot vs the user's hand-made map (see Evaluation data):
 - Background = image medians of g/r, b/r, luminance (parchment dominates).
 - Pixel floor score `max((g/r-bg)/.10, (b/r-bg)/.16, (L/bgL-1)/.35) * floorSensitivity` (default .8).
 - Strong squares: ≥45% pixels score>1. Weak: ≥40% score>.45 and not dark. Hysteresis: weak regions kept only if
@@ -113,16 +118,16 @@ Image is resampled to 4×4 pixels per square. WoW-map mode, tuned on Ragefire Ch
 - Cleanup: specks < minRegion removed, enclosed rock holes <6 squares filled.
 - Tinted floors (opt-in, off by default): per-square g/r and b/r vs the median of floor squares; blue
   (db>.10, db>dg+.05), green (dg>.10, dg>db+.02), pink (dg<-.07, db>-.14); patches ≥6 squares become the chosen
-  terrain. Off by default because WoW tints are often just subzone highlights (the RFC truth map treats them as floor).
-- Auto style (`style-picker.js`, on by default): dungeon-name keywords in the screenshot filename or map title win;
-  otherwise the dominant special terrain (≥3% of open squares); otherwise the pre-build style. Picking a style by
+  terrain. Off by default because map tints are often just area highlights (the truth map treats them as floor).
+- Auto style (`style-picker.js`, on by default): the dominant special terrain (≥3% of open squares); otherwise the
+  pre-build style. Picking a style by
   hand during auto-build turns it off; unticking restores the pre-build style.
 Score on the test case: **95.52% square agreement** (old brightness method: 37.7%); nearly all mismatches lie on edges.
 Tidy edges on that result changes 49 squares and gives 95.45%.
 
 ## Evaluation data
-- `eval/rfc.webp` = Ragefire Chasm screenshot, `eval/truth.json` = user's hand-made 114×76 map (0 rock, 1 floor, 3 lava).
-- `eval/algo6.py` = Python reference of the WoW-map algorithm; `eval/algo.py:score()` gives accuracy + per-class
+- `eval/rfc.webp` = reference parchment-map screenshot, `eval/truth.json` = user's hand-made 114×76 map (0 rock, 1 floor, 3 lava).
+- `eval/algo6.py` = Python reference of the parchment-mode algorithm; `eval/algo.py:score()` gives accuracy + per-class
   recall/precision; `eval/viz.py` overlays errors on the screenshot.
 - When the user supplies another screenshot + hand-made map, add it to eval/ and check params don't overfit one map.
 
@@ -139,7 +144,8 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
   Liquids build *up* like a water block: they fill `depth` (recipe) above their floor (deep water 0.92 fills the
   level, water 0.5, shallow 0.15) with liquid sides wherever the neighbour is lower. Pits sink into the cube below
   (recipe `sink`, limited by the rock under them) with hollow walls. Grates (`see`) are alpha-cut bars (the height
-  map is the alpha map) over a hollow, or straight over the level below. Other floors over open space are slabs;
+  map is the alpha map) over a hollow, or straight over the level below. Web squares are plain floor with
+  see-through cobweb sheets filling the space above them, up to the ceiling or 10 ft (`webs.js`; clicks pass through). Other floors over open space are slabs;
   open air over rock is plain floor; bedrock below level 0; indoors adds a roof over the top level. Quads merge per
   material and the scene rebuilds on every "map" event and during brush strokes. Stairs/ramps become steps/slopes
   up one level along their walk axis (`walkAxis` on the level view). Objects are primitive models in
@@ -162,4 +168,4 @@ Exported PNGs go into D&D Beyond's VTT, which has no grid of its own: the map's 
 user scales the image by hand. Fog of war, tokens and measuring are handled there, so don't build them here.
 
 ## Ideas not done yet
-- More dungeon names in `src/data/style-matching.js`; a second screenshot + hand-made map in eval/.
+- A second screenshot + hand-made map in eval/.

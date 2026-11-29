@@ -2,8 +2,8 @@
  * Classifies each grid square of a sampled screenshot as rock, floor or another terrain.
  *
  * Modes:
- *   parchment   WoW dungeon maps: floors are lighter/greener/bluer than the parchment background.
- *               Tuned on Ragefire Chasm against a hand-made map (95.5% agreement, see eval/).
+ *   parchment   parchment-style dungeon maps: floors are lighter/greener/bluer than the background.
+ *               Tuned on a reference screenshot against a hand-made map (95.5% agreement, see eval/).
  *   brightness  floors are brighter (or darker, with invert) than a cutoff.
  *   colour      floors are close to a colour picked from the screenshot.
  *
@@ -36,7 +36,7 @@ export function classify(sample, settings) {
     : classifySimple(sample, settings);
 }
 
-/* ---------- parchment (WoW map) mode ---------- */
+/* ---------- parchment mode ---------- */
 
 const PIXELS_PER_CELL = SAMPLES_PER_SIDE * SAMPLES_PER_SIDE;
 

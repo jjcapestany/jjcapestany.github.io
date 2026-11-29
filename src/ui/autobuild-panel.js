@@ -59,7 +59,6 @@ const session = {
   pickingColour: false,
   autoStyle: true,
   styleReason: "",
-  fileName: "",
 };
 
 const baseMap = () => deserializeMap(session.baseSnapshot);
@@ -79,12 +78,7 @@ function rebuild() {
   const map = baseMap();
   let style = editor.map.style;
   if (session.autoStyle) {
-    const pick = pickStyle({
-      cells,
-      fileName: session.fileName,
-      title: editor.map.title,
-      fallback: map.style,
-    });
+    const pick = pickStyle({ cells, fallback: map.style });
     style = pick.style;
     session.styleReason = pick.reason;
   }
@@ -192,7 +186,6 @@ function startPickingColour() {
 }
 
 export async function openScreenshotFile(file) {
-  session.fileName = file.name || "";
   const dataUrl = await readFileAsDataUrl(file);
   const { stored } = await loadScreenshot(dataUrl, { isNew: true });
   if (!stored) showToast("Screenshot loaded, but it is too large to keep after a reload");

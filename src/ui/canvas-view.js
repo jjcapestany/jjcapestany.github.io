@@ -16,6 +16,7 @@ import { clamp } from "../map/grid.js";
 import { brushCells } from "../map/editing.js";
 import { levelView, surfaceAt, levelLabel, levelCount, formatRise } from "../map/levels.js";
 import { drawMap, styleOf } from "../render/map-renderer.js";
+import { strokeLevelOutline } from "../render/elevation.js";
 import { byId } from "./dom.js";
 import { shapeCells, hoverSize, isNavigationTool } from "./tools.js";
 
@@ -37,6 +38,8 @@ function drawOverlays() {
   ctx.lineWidth = 1 / view.z;
   ctx.strokeStyle = "rgba(0,0,0,.4)";
   ctx.strokeRect(0, 0, map.w * CELL, map.h * CELL);
+  // Yellow edge around the current level's floors, 2 screen pixels wide at any zoom.
+  strokeLevelOutline(ctx, currentView(), 2 / view.z);
 
   if (drag?.type === "shape") {
     ctx.fillStyle = "rgba(255,210,63,.5)";

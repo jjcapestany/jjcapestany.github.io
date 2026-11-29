@@ -1,5 +1,5 @@
 /**
- * Dungeon Map Maker entry point: loads the saved map (or the sample), wires the UI modules together
+ * Griddle Map Maker entry point: loads the saved map (or the sample), wires the UI modules together
  * through the event hub and restores the last screenshot.
  */
 import { editor } from "./app/state.js";

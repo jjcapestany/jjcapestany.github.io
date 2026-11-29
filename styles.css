@@ -1,4 +1,4 @@
-/* Dungeon Map Maker. Tool rail left, map in the middle, settings on the right; stacks under 760px. */
+/* Griddle Map Maker. Tool rail left, map in the middle, settings on the right; stacks under 760px. */
 
 :root {
   color-scheme: light dark;
@@ -310,19 +310,6 @@ main {
 #view3d-exit {
   margin-left: auto;
 }
-.view3d-help {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  margin: 0;
-  max-width: min(520px, calc(100% - 12px));
-  padding: 5px 8px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #e6e4dc;
-  font-size: 11px;
-  border-radius: 3px;
-  pointer-events: none;
-}
 #toggle-3d.active {
   background: var(--pressed);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
@@ -346,6 +333,12 @@ main {
   background: var(--chrome);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+}
+.panel h2:has(.info) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 .panel section:first-child h2 {
   border-top: 0;
@@ -581,6 +574,33 @@ main {
 .dialog textarea {
   width: 100%;
 }
+.dialog .choice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px;
+  margin: 0 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.dialog .choice:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--chrome);
+}
+.dialog .choice input {
+  width: auto;
+  min-height: 0;
+  margin-top: 2px;
+}
+.dialog .choice span {
+  display: grid;
+  gap: 2px;
+}
+.dialog .choice small {
+  color: var(--muted);
+  font-size: 12px;
+}
 .dialog img {
   max-width: 100%;
   display: block;
@@ -670,4 +690,65 @@ main {
   .panel {
     border-left: 0;
   }
+}
+
+/* "i" help icons: the tip shows on hover, and stays open on click (focus) until you click elsewhere. */
+.info {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+  color: var(--muted);
+  background: var(--field);
+  font:
+    italic 600 11px/1 Georgia,
+    serif;
+  cursor: help;
+  user-select: none;
+}
+.info:hover,
+.info:focus-visible,
+.info:focus {
+  color: var(--ink);
+  border-color: var(--ink);
+  outline: none;
+}
+.info .tip {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: -4px;
+  z-index: 20;
+  width: max-content;
+  max-width: 260px;
+  padding: 7px 9px;
+  background: var(--field);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  font: 400 12px/1.45 var(--font);
+  text-align: left;
+  white-space: normal;
+  cursor: auto;
+}
+.info:hover .tip,
+.info:focus .tip {
+  display: block;
+}
+.view3d-bar .info {
+  width: 22px;
+  height: 22px;
+  font-size: 13px;
+  background: var(--chrome);
+}
+.view3d-bar .info .tip {
+  left: -4px;
+  right: auto;
+  max-width: 320px;
+  white-space: pre-line;
 }

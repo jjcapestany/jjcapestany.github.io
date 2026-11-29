@@ -2,7 +2,7 @@
 import { CELL, FONT } from "../constants.js";
 import { TERRAINS, TERRAIN_GROUPS, ROCK } from "../data/terrain.js";
 import { OBJECT_LABELS } from "../data/objects.js";
-import { MAP_STYLES, MAP_STYLE_NAMES, MAP_STYLE_DUNGEONS, MAP_STYLE_GROUPS } from "../data/map-styles.js";
+import { MAP_STYLES, MAP_STYLE_NAMES, MAP_STYLE_SUITS, MAP_STYLE_GROUPS } from "../data/map-styles.js";
 import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
 import { recordUndo } from "../app/history.js";
@@ -174,13 +174,13 @@ export function renderStylePicker() {
     container.append(createElement("p", { className: "group-label", textContent: heading }), grid);
     for (const key of keys) {
       const preview = createElement("canvas");
-      const dungeons = MAP_STYLE_DUNGEONS[key] ? ` · ${MAP_STYLE_DUNGEONS[key]}` : "";
+      const suits = MAP_STYLE_SUITS[key] ? ` · ${MAP_STYLE_SUITS[key]}` : "";
       grid.append(
         createElement(
           "button",
           {
             className: key === editor.map.style ? "active" : "",
-            title: MAP_STYLE_NAMES[key] + dungeons,
+            title: MAP_STYLE_NAMES[key] + suits,
             onclick: () => pickStyle(key),
           },
           [preview, createElement("span", { textContent: MAP_STYLE_NAMES[key] })],

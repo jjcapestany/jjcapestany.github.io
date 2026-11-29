@@ -1,24 +1,15 @@
-import { DUNGEON_KEYWORDS, TERRAIN_STYLE_HINTS, TERRAIN_STYLE_REASONS } from "../data/style-matching.js";
+import { TERRAIN_STYLE_HINTS, TERRAIN_STYLE_REASONS } from "../data/style-matching.js";
 
 /** Share of open squares a terrain must cover before it decides the style. */
 const DOMINANT_SHARE = 0.03;
-const lettersOnly = (text) => text.toLowerCase().replace(/[^a-z]/g, "");
 
 /**
  * Picks a map style for a freshly built map.
- *  1. A dungeon name in the screenshot's file name or the map title (e.g. "Ragefire Chasm" -> molten).
- *  2. Otherwise the special terrain covering at least 3% of the open squares (lots of lava -> molten).
- *  3. Otherwise `fallback`.
+ *  1. The special terrain covering at least 3% of the open squares (lots of lava -> molten).
+ *  2. Otherwise `fallback`.
  * Returns { style, reason } where reason is a short phrase for the UI, or "" for the fallback.
  */
-export function pickStyle({ cells, fileName = "", title = "", fallback }) {
-  const names = [fileName, title].map(lettersOnly);
-  for (const [style, keywords] of Object.entries(DUNGEON_KEYWORDS)) {
-    if (keywords.some((keyword) => names.some((name) => name.includes(keyword)))) {
-      return { style, reason: "matches the dungeon name" };
-    }
-  }
-
+export function pickStyle({ cells, fallback }) {
   const counts = {};
   let open = 0;
   for (const terrain of cells) {

@@ -356,40 +356,40 @@ export const MAP_STYLE_NAMES = {
   frost: "Frostbound",
   void: "Void",
   molten: "Molten",
-  plague: "Plaguelands",
-  hellfire: "Hellfire",
-  titan: "Titan vault",
-  jungle: "Troll jungle",
+  plague: "Plague crypt",
+  hellfire: "Infernal",
+  titan: "Ancient vault",
+  jungle: "Jungle temple",
   moon: "Moonlit grove",
   forge: "Dwarven forge",
-  scarlet: "Scarlet",
+  scarlet: "Crimson cathedral",
   tide: "Sunken tide",
   desert: "Desert tomb",
-  icecrown: "Icecrown",
+  icecrown: "Frozen citadel",
 };
 
-/** WoW dungeons each style suits, shown as a tooltip. */
-export const MAP_STYLE_DUNGEONS = {
-  frost: "Utgarde Keep, Halls of Reflection",
-  void: "Shadow Labyrinth, Ny'alotha",
-  molten: "Molten Core, Blackrock Depths",
-  plague: "Naxxramas, Stratholme, Scholomance",
-  hellfire: "Hellfire Ramparts, Blood Furnace",
-  titan: "Ulduar, Uldaman, Halls of Stone",
-  jungle: "Zul'Gurub, Zul'Aman",
-  moon: "Maraudon, Darkheart Thicket",
-  forge: "Blackrock Depths, Grim Batol",
-  scarlet: "Scarlet Monastery, Scarlet Halls",
-  tide: "Throne of the Tides, Vashj'ir",
-  desert: "Zul'Farrak, Halls of Origination",
-  icecrown: "Icecrown Citadel, Pit of Saron",
+/** Places each style suits, shown as a tooltip. */
+export const MAP_STYLE_SUITS = {
+  frost: "Frozen caves, northern keeps",
+  void: "Shadow realms, eldritch ruins",
+  molten: "Lava caves, volcanic lairs",
+  plague: "Crypts, necropolises, plagued towns",
+  hellfire: "Demon fortresses, infernal pits",
+  titan: "Ancient vaults, giant-built halls",
+  jungle: "Jungle temples, overgrown ziggurats",
+  moon: "Druid groves, fey caves",
+  forge: "Dwarven halls, mines, workshops",
+  scarlet: "Cathedrals, monasteries, zealot halls",
+  tide: "Sunken temples, sea caves",
+  desert: "Desert tombs, sandstone ruins",
+  icecrown: "Frozen citadels, lich fortresses",
 };
 
 /** Picker sections: [heading, style keys]. */
 export const MAP_STYLE_GROUPS = [
   ["Classic", ["blue", "stone", "ink", "parchment", "torch", "blueprint"]],
   [
-    "Azeroth",
+    "Themed",
     [
       "molten",
       "plague",

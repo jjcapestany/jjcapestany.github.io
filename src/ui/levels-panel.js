@@ -9,6 +9,7 @@ import {
   levelCount,
   levelLabel,
   floorSquares,
+  openSquares,
   switchLevel,
   addLevel,
   removeLevel,
@@ -98,13 +99,17 @@ export function syncLevelControls() {
   const list = byId("level-list");
   list.textContent = "";
   for (let z = count - 1; z >= 0; z--) {
-    const squares = floorSquares(map, z);
+    const squares = openSquares(map, z);
     const button = createElement(
       "button",
-      { className: z === map.level ? "active" : "", onclick: () => goToLevel(z) },
+      {
+        className: z === map.level ? "active" : "",
+        onclick: () => goToLevel(z),
+        title: `${squares} square${squares === 1 ? "" : "s"} that aren't rock`,
+      },
       [
         createElement("span", { textContent: levelLabel(map, z) }),
-        createElement("small", { textContent: squares ? `${squares} floor sq` : "" }),
+        createElement("small", { textContent: String(squares) }),
       ],
     );
     button.setAttribute("aria-pressed", String(z === map.level));
@@ -122,9 +127,12 @@ export function syncLevelControls() {
   setActiveButtons(byId("height-mode"), (button) => button.dataset.mode === mode);
   const target = rise ? `${formatRise(rise)} from this level` : "this level";
   const action = mode === "paint" ? "Paint floors to move them" : "Click an area to move it";
-  const tall = rise >= map.roomHeight ? " That is above the room height, so here it will show as wall." : "";
-  byId("height-hint").textContent =
-    `Height tool (V). ${action} to ${target}.${tall} Put Stairs or a Ramp next to a 5 ft step to climb it.`;
+  byId("height-info").textContent =
+    `Height tool (V). ${action} to ${target}. Put Stairs or a Ramp next to a 5 ft step to climb it.`;
+  // The one live warning stays visible; the rest is behind the "i".
+  const hint = byId("height-hint");
+  hint.hidden = rise < map.roomHeight;
+  hint.textContent = "Above the room height: moved floors here will show as wall.";
 }
 
 function useHeightTool() {

@@ -244,6 +244,39 @@ export function levelView(map, z = map.level) {
   };
 }
 
+/** The highest floor in column (x, y) on any level, as a surface (or rock when there is none). */
+function topSurface(map, x, y, z) {
+  for (let k = levelCount(map) - 1; k >= 0; k--) {
+    const cell = cellAt(map, x, y, k);
+    if (isFloorTerrain(cell)) return { terrain: cell, level: k, rise: k - z };
+    if (cell === AIR && (k === 0 || cellAt(map, x, y, k - 1) === ROCK))
+      return { terrain: FLOOR, level: k, rise: k - z };
+  }
+  return { terrain: ROCK, level: z, rise: 0 };
+}
+
+/**
+ * Every level at once, seen from level z (for "Whole map" exports): each square shows what level
+ * z sees there (levelView), or where that is rock, the highest floor in the column on any level.
+ * Same flat shape as levelView; elev is still the rise from level z, so cliffs read as usual.
+ */
+export function wholeMapView(map, z = map.level) {
+  const flat = levelView(map, z);
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      const i = y * map.w + x;
+      if (flat.cells[i] !== ROCK) continue;
+      const surface = topSurface(map, x, y, z);
+      if (surface.terrain === ROCK) continue;
+      flat.cells[i] = surface.terrain;
+      flat.elev[i] = surface.rise;
+      const item = layerOf(map, surface.level).obj[key(x, y)];
+      if (item) flat.obj[key(x, y)] = item;
+    }
+  }
+  return flat;
+}
+
 /* ---------- editing the current level ---------- */
 
 /**
@@ -314,6 +347,11 @@ export function roomNumbers(map) {
 }
 
 /** Open squares on a level that have a floor (for the level list). */
+/** Squares of level z that are not rock: floors and open air. */
+export function openSquares(map, z) {
+  return layerOf(map, z).cells.reduce((n, terrain) => n + (terrain !== ROCK), 0);
+}
+
 export function floorSquares(map, z) {
   return layerOf(map, z).cells.reduce((n, terrain) => n + isFloorTerrain(terrain), 0);
 }

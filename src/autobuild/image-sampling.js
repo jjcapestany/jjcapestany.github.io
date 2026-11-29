@@ -117,7 +117,7 @@ export function otsuThreshold(cellColours, count) {
 
 /**
  * Starting settings for a new screenshot: brightness cutoff, whether floors are darker than the
- * border (walls), and "parchment" mode when the image looks like a WoW map.
+ * border (walls), and "parchment" mode when the image looks like a parchment map.
  */
 export function guessSettings(sample) {
   const { width, height, cellColours, background } = sample;

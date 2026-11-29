@@ -31,6 +31,50 @@ export function shadeElevation(ctx, map, area) {
   }
 }
 
+const OUTLINE_COLOUR = "#ffd23f";
+const OUTLINE_HALO = "rgba(0,0,0,.45)";
+
+/** Edges around the open squares of the current level (rise 0), cached per flat level view. */
+const levelOutlines = new WeakMap();
+function levelOutline(map) {
+  if (levelOutlines.has(map)) return levelOutlines.get(map);
+  const here = (x, y) => isOpen(map, x, y) && !elevationAt(map, x, y);
+  const path = new Path2D();
+  const edge = (x0, y0, x1, y1) => {
+    path.moveTo(x0 * CELL, y0 * CELL);
+    path.lineTo(x1 * CELL, y1 * CELL);
+  };
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      if (!here(x, y)) continue;
+      if (!here(x, y - 1)) edge(x, y, x + 1, y);
+      if (!here(x, y + 1)) edge(x, y + 1, x + 1, y + 1);
+      if (!here(x - 1, y)) edge(x, y, x, y + 1);
+      if (!here(x + 1, y)) edge(x + 1, y, x + 1, y + 1);
+    }
+  }
+  levelOutlines.set(map, path);
+  return path;
+}
+
+/**
+ * Yellow outline around the floors of the level being viewed, on a dark halo so it shows on any
+ * style (the editor draws it as an overlay; "Only this level" exports include it). `width` is in
+ * map pixels.
+ */
+export function strokeLevelOutline(ctx, map, width) {
+  const path = levelOutline(map);
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = OUTLINE_HALO;
+  ctx.lineWidth = width * 2;
+  ctx.stroke(path);
+  ctx.strokeStyle = OUTLINE_COLOUR;
+  ctx.lineWidth = width;
+  ctx.stroke(path);
+  ctx.restore();
+}
+
 /** Squares whose stairs or ramp is walked along each axis. */
 function climbingSquares(map) {
   const byAxis = { horizontal: new Set(), vertical: new Set() };

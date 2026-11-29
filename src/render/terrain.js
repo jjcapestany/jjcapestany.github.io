@@ -168,15 +168,15 @@ const TERRAIN_PATTERNS = {
       ctx.stroke();
     }
   },
-  flames(ctx, { px, py, hash }) {
-    for (let i = 0; i < 2; i++) {
-      const cx = px + 9 + ((hash >>> (i * 5)) % 14),
-        cy = py + 14 + ((hash >>> (i * 6)) % 12);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 8);
-      ctx.quadraticCurveTo(cx + 6, cy, cx, cy + 4);
-      ctx.quadraticCurveTo(cx - 6, cy, cx, cy - 8);
-      ctx.fill();
+  /** Coloured lava (green, blue): the same bright blobs as the style's own lava. */
+  lavadots(ctx, { px, py, hash }) {
+    for (let i = 0; i < 3; i++) {
+      dot(
+        ctx,
+        px + 6 + ((hash >>> (i * 5)) % 20),
+        py + 6 + ((hash >>> (i * 7)) % 20),
+        2 + ((hash >>> (i * 4)) % 3),
+      );
     }
   },
   swirl(ctx, { px, py, hash }) {

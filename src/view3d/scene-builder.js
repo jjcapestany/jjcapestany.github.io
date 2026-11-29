@@ -12,6 +12,7 @@
  *  - Open air over rock walks like plain floor; open air over open space is nothing.
  *  - Indoors, a rock roof caps the top level; outdoors it is open sky.
  *  - Stairs and ramps climb one level, from their square to the higher neighbour.
+ *  - Web squares fill the space above them with cobweb sheets (webs.js).
  *  - Objects stand on their floor and fit the space above it: pillars and bars reach the ceiling,
  *    doors get wall above them up to the lower of the ceiling and the walls beside them, anything
  *    too tall shrinks to fit.
@@ -34,6 +35,7 @@ import {
   TEXTURE_SQUARES,
 } from "./materials.js";
 import { createObjectModel } from "./objects3d.js";
+import { buildWebs } from "./webs.js";
 
 /** Bottom of the bedrock block under level 0. */
 const BASE = -4;
@@ -631,6 +633,21 @@ export function buildScene(map, { cut = null, grid = true, style }) {
       if (terrain !== AIR) return k - SLAB;
     }
   };
+  // Cobwebs fill the space over Web squares, up to the ceiling (at most 10 ft).
+  {
+    const spots = [];
+    for (const floor of floors) {
+      if (!floor.recipe.webs || floor.climb || !floorShown(floor.x, floor.y, floor.z)) continue;
+      const top = floor.z + Math.min(headroom(floor.x, floor.y, floor.z), 2);
+      spots.push({ ...floor, height: top - floor.surface - 0.02 });
+    }
+    const webs = buildWebs(spots, solidShown, (x, y, z) => floorRecord(x, y, z)?.recipe.webs);
+    if (webs) {
+      group.add(webs);
+      owned.push(webs.geometry);
+    }
+  }
+
   /** How high the rock beside (x, y) rises above level z, up to `limit`. */
   const wallHeight = (x, y, z, limit) => {
     let k = 0;

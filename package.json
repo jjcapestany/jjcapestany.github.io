@@ -1,7 +1,7 @@
 {
-  "name": "dungeon-map-maker",
+  "name": "griddle-map-maker",
   "private": true,
-  "description": "Grid-based D&D battle map editor that can build maps from WoW dungeon screenshots.",
+  "description": "Grid-based D&D battle map editor that can build maps from dungeon map screenshots.",
   "type": "module",
   "scripts": {
     "dev": "serve -l 5173 .",

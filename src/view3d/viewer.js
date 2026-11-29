@@ -38,7 +38,8 @@ import { buildScene } from "./scene-builder.js";
 import { setMaxAnisotropy } from "./materials.js";
 import { hexToRgb, mixRgb } from "./textures.js";
 
-const EYE_HEIGHT = 1.1;
+/** Eye level in walk mode, in squares (0.85 = about 4 ft 3 in), below BODY_HEIGHT so it never pokes into a ceiling. */
+const EYE_HEIGHT = 0.85;
 const WALK_SPEED = 3.2;
 const BODY_RADIUS = 0.22;
 const POINT_LIGHTS = 12;
@@ -315,8 +316,8 @@ function setCameraMode(mode) {
   syncWallButtons();
   byId("view3d-help").textContent =
     mode === "walk"
-      ? "WASD or arrows to walk, Shift to run · right-drag to look · tools edit the level you are on"
-      : "Right-drag to turn · middle-drag to pan · scroll to zoom · WASD to move · Page Up/Down change level · right-click removes an object";
+      ? "WASD or arrows to walk, Shift to run\nRight-drag to look\nTools edit the level you are on"
+      : "Right-drag to turn\nMiddle-drag to pan\nScroll to zoom\nWASD to move\nPage Up/Down change level\nRight-click removes an object";
   applyLightingForCamera();
 }
 
@@ -464,7 +465,7 @@ function cellAt(clientX, clientY) {
   const hits = raycaster.intersectObjects(built.group.children, true);
   const { map } = editor;
   for (const hit of hits) {
-    if (hit.object.isLineSegments || hit.object.isInstancedMesh) continue;
+    if (hit.object.isLineSegments || hit.object.isInstancedMesh || hit.object.userData.noPick) continue;
     let node = hit.object;
     while (node && !node.userData.cell && node !== built.group) node = node.parent;
     let cell;

@@ -20,13 +20,13 @@ OBJECTS = ['door', 'secret', 'bars', 'stairs', 'pillar', 'statue', 'chest', 'tra
            'portal', 'brazier', 'crate', 'barrel', 'tree', 'boulder', 'coffin', 'table', 'lever', 'ramp']
 
 def showcase_map():
-    """A 40x30 map: a row of rooms, one per terrain (indexes 1..37), a raised platform with stairs and
+    """A 40x30 map: a row of rooms, one per terrain (indexes 1..37 and 39), a raised platform with stairs and
     a ramp, and every object on plain floor."""
     w, h = 40, 30
     cells = [0] * (w * h); elev = [0] * (w * h); obj = {}
     def put(x, y, t, e=0): cells[y * w + x] = t; elev[y * w + x] = e
-    for t in range(1, 38):
-        x0 = 1 + ((t - 1) % 12) * 3; y0 = 1 + ((t - 1) // 12) * 3
+    for i, t in enumerate([*range(1, 38), 39]):
+        x0 = 1 + (i % 12) * 3; y0 = 1 + (i // 12) * 3
         for y in range(y0, y0 + 2):
             for x in range(x0, x0 + 2): put(x, y, t)
     for y in range(14, 28):
@@ -68,7 +68,7 @@ def main():
 
         # Low walls, then edit a blank map from the 3D view. Screen centre looks at the map centre.
         pg.click('#view3d-walls button[data-walls="cut"]')
-        pg.click('#new-map'); pg.wait_for_timeout(300); pg.click('#view3d-reset'); pg.wait_for_timeout(800)
+        pg.click('#new-map'); pg.click('#new-discard'); pg.wait_for_timeout(300); pg.click('#view3d-reset'); pg.wait_for_timeout(800)
         box = pg.locator('#view3d-canvas').bounding_box()
         cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
         m = saved(pg); before = sum(1 for c in m['cells'] if c)

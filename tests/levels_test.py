@@ -57,6 +57,7 @@ def shot3d(pg, name):
 
 def blank(pg):
     pg.click('#new-map'); pg.wait_for_timeout(200)
+    if pg.is_visible('#new-discard'): pg.click('#new-discard'); pg.wait_for_timeout(300)
     pg.evaluate("document.activeElement.blur()")
 
 def main():
@@ -199,8 +200,9 @@ def main():
         check('a dais is solid rock under its floor', m['daisCol'][:5] == [ROCK, ROCK, ROCK, ROCK, FLOOR], m['daisCol'])
 
         # --- Export: the level view, named after the level when floors sit on several levels.
+        pg.click('#export-png')
         with pg.expect_download() as dl:
-            pg.click('#export-png')
+            pg.click('#export-go')
         check('export names the level', dl.value.suggested_filename == 'Old - level Ground.png', dl.value.suggested_filename)
 
         # --- 3D: stairs up a 5 ft ledge, walking follows the level, doors and pillars meet the ceiling.

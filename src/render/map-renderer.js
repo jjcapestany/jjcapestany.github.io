@@ -11,7 +11,7 @@ import { isOpen, terrainAt, parseCellKey, inBounds } from "../map/model.js";
 import { objectPose } from "../map/orientation.js";
 import { drawTerrainCell } from "./terrain.js";
 import { drawObject } from "./objects.js";
-import { shadeElevation, drawCliffs } from "./elevation.js";
+import { shadeElevation, drawCliffs, strokeLevelOutline } from "./elevation.js";
 
 export const styleOf = (map) => MAP_STYLES[map.style] || MAP_STYLES[DEFAULT_STYLE];
 
@@ -160,6 +160,9 @@ function drawLabels(ctx, map, style) {
   }
 }
 
+/** Width of the current-level outline in exports, in map pixels. */
+const EXPORT_OUTLINE_WIDTH = 2.5;
+
 /** The whole map as an area of squares: x0..x1, y0..y1 (end exclusive). */
 export const wholeMap = (map) => ({ x0: 0, y0: 0, x1: map.w, y1: map.h });
 
@@ -167,7 +170,7 @@ export const wholeMap = (map) => ({ x0: 0, y0: 0, x1: map.w, y1: map.h });
  * Draws the map in map-pixel coordinates using the context's current transform. `area` limits the
  * per-square work to the squares that will be seen (anything outside it may be left undrawn).
  */
-export function drawMap(ctx, map, style = styleOf(map), area = wholeMap(map)) {
+export function drawMap(ctx, map, style = styleOf(map), area = wholeMap(map), { shade = true } = {}) {
   ctx.fillStyle = style.rock;
   ctx.fillRect(0, 0, map.w * CELL, map.h * CELL);
   if (style.rgrid) {
@@ -178,7 +181,8 @@ export function drawMap(ctx, map, style = styleOf(map), area = wholeMap(map)) {
   if (style.hatch) drawHatching(ctx, map, style, area);
   drawTerrainAndFloorGrid(ctx, map, style, area);
   drawObjects(ctx, map, style, area);
-  shadeElevation(ctx, map, area);
+  // The editor darkens floors on other levels; exports keep every floor equally bright.
+  if (shade) shadeElevation(ctx, map, area);
   drawCliffs(ctx, map, style, area);
   drawWalls(ctx, map, style, area);
   drawLabels(ctx, map, style);
@@ -188,10 +192,15 @@ export function drawMap(ctx, map, style = styleOf(map), area = wholeMap(map)) {
  * Clears a canvas to `background` and draws the map with the given view:
  * scale = device pixels per screen pixel, view = { x, y, z } screen offset and zoom.
  */
-export function renderMap(ctx, map, { width, height, scale, view, background }) {
+export function renderMap(
+  ctx,
+  map,
+  { width, height, scale, view, background, shade = true, outline = false },
+) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = background;
   ctx.fillRect(0, 0, width, height);
   ctx.setTransform(scale * view.z, 0, 0, scale * view.z, scale * view.x, scale * view.y);
-  drawMap(ctx, map);
+  drawMap(ctx, map, styleOf(map), wholeMap(map), { shade });
+  if (outline) strokeLevelOutline(ctx, map, EXPORT_OUTLINE_WIDTH);
 }

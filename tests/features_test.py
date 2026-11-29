@@ -32,7 +32,7 @@ with serve() as url, sync_playwright() as p:
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(url); pg.wait_for_timeout(400)
 
-    # auto style from terrain (no name match in the filename) and baseline accuracy
+    # auto style from terrain and baseline accuracy
     build(pg, 'screenshot.webp'); m, o = grid(pg); acc = score(o, T)[0]
     check('auto-build accuracy unchanged', acc >= .955, acc)
     check('style picked from lava', m['style'] == 'molten', m['style'] + ' / ' + pg.inner_text('#auto-style-reason'))
@@ -42,7 +42,7 @@ with serve() as url, sync_playwright() as p:
     check('unticking restores style', m['style'] != 'molten', m['style'])
     pg.check('#auto-style'); pg.wait_for_timeout(400)
 
-    # tinted floors: blue and green patches in Ragefire Chasm
+    # tinted floors: blue and green patches in the reference screenshot
     pg.check('#auto-tint'); pg.select_option('#tint-blue', '2'); pg.select_option('#tint-green', '16'); pg.wait_for_timeout(600)
     _, o = grid(pg)
     for name, v, box in [('blue', 2, (35, 45, 56, 65)), ('green', 16, (57, 66, 19, 28))]:
@@ -59,14 +59,10 @@ with serve() as url, sync_playwright() as p:
     pg.click('#undo'); pg.wait_for_timeout(900); _, o3 = grid(pg)
     check('undo reverts tidy', (o3 == o).all())
 
-    # dungeon name in the filename wins over terrain
-    build(pg, "Zul'Farrak.webp"); m, _ = grid(pg)
-    check('style picked from dungeon name', m['style'] == 'desert', m['style'])
-    pg.click('#auto-done')
-
     # Height tool (replaces elevation): paint a raised area, fill a sunken one, undo, and old maps
     # without elevation still load flat. Heights are read from the 2D view of the current level.
     pg.click('#new-map'); pg.wait_for_timeout(300)
+    if pg.is_visible('#new-discard'): pg.click('#new-discard'); pg.wait_for_timeout(300)
     box = pg.locator('#map-canvas').bounding_box()
     z = min((box['width'] - 32) / (40 * 32), (box['height'] - 32) / (30 * 32))
     ox = box['x'] + (box['width'] - 40 * 32 * z) / 2; oy = box['y'] + (box['height'] - 30 * 32 * z) / 2

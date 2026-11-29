@@ -13,6 +13,7 @@
  *   flow            texture drift speed (liquids)
  *   opacity         see-through liquids
  *   scatter         small 3D props scattered on the squares (see scene-builder.js)
+ *   webs            cobweb sheets fill the space above the floor (see webs.js)
  */
 import * as THREE from "three";
 import { TERRAINS } from "../data/terrain.js";
@@ -60,7 +61,7 @@ const RECIPES = {
   Grass: { kind: "grass", c1: "#4f6f2f", c2: "#2e3d1c", rough: 0.95 },
   Mushrooms: { kind: "ground", c1: "#3b3530", c2: "#57493c", rough: 0.95, scatter: "mushrooms" },
   Roots: { kind: "ground", c1: "#4a3c2c", c2: "#5e4b35", c3: "#3a2614", overlay: "roots", rough: 0.95 },
-  Web: { kind: "flag", c1: "floor", c2: "floor2", c3: "#dedbd2", overlay: "web", rough: 0.85 },
+  Web: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.85, webs: true },
   Crystal: {
     kind: "flag",
     c1: "floor",
@@ -92,17 +93,27 @@ const RECIPES = {
     depth: 0.2,
     flow: 0.004,
   },
-  Fel: {
+  "Green lava": {
     kind: "lava",
     c1: "#0d1f10",
     c2: "#4dff6a",
     glow: "#3cff5a",
     glowK: 2,
     rough: 0.6,
-    depth: 0.25,
+    depth: 0.3,
     flow: 0.01,
     period: 7,
     seamWidth: 0.2,
+  },
+  "Blue lava": {
+    kind: "lava",
+    c1: "#050d1f",
+    c2: "#46b4ff",
+    glow: "#2f8cff",
+    glowK: 2.2,
+    rough: 0.65,
+    depth: 0.3,
+    flow: 0.007,
   },
   Void: { kind: "swirl", c1: "#0d0716", c2: "#7c4fc4", glow: "#9a63ff", glowK: 1.4, rough: 0.4, flow: 0.005 },
   Bones: { kind: "ground", c1: "#4a453d", c2: "#5d564b", c3: "#d4ccb6", overlay: "bones", rough: 0.9 },

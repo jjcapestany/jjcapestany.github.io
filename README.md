@@ -1,7 +1,7 @@
-# Dungeon Map Maker
+# Griddle Map Maker
 
 A web app for making grid-based D&D battle maps (1 square = 5 ft), with an auto-build mode that turns a
-World of Warcraft dungeon map screenshot into a grid map, Minecraft-style 5 ft levels, and a 3D view for exploring and
+dungeon map screenshot into a grid map, Minecraft-style 5 ft levels, and a 3D view for exploring and
 editing the map.
 
 Live at https://isthisagrilledcheese.com

@@ -151,6 +151,8 @@ const MODELS = {
   chest(m) {
     const g = new THREE.Group();
     g.add(part(box(0.62, 0.32, 0.4), m.wood, 0, 0.16, 0));
+    // Half cylinder (the +x half of a y-axis cylinder); a quarter turn about z lays its axis along
+    // x, the box's long side, with the curve on top.
     const lid = part(
       geo("chestLid", () => new THREE.CylinderGeometry(0.2, 0.2, 0.62, 14, 1, false, 0, Math.PI)),
       m.wood,
@@ -159,10 +161,19 @@ const MODELS = {
       0,
     );
     lid.rotation.z = Math.PI / 2;
-    lid.rotation.y = Math.PI / 2;
-    lid.rotation.order = "YZX";
     g.add(lid);
-    for (const x of [-0.22, 0.22]) g.add(part(box(0.04, 0.34, 0.42), m.gold, x, 0.17, 0));
+    for (const x of [-0.22, 0.22]) {
+      g.add(part(box(0.04, 0.34, 0.42), m.gold, x, 0.17, 0));
+      const band = part(
+        geo("chestBand", () => new THREE.CylinderGeometry(0.21, 0.21, 0.04, 14, 1, false, 0, Math.PI)),
+        m.gold,
+        x,
+        0.32,
+        0,
+      );
+      band.rotation.z = Math.PI / 2;
+      g.add(band);
+    }
     g.add(part(box(0.09, 0.1, 0.04), m.gold, 0, 0.3, 0.21));
     return g;
   },

@@ -4,7 +4,7 @@ import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
 import { recordUndo, snapshot } from "../app/history.js";
 import { sanitizeMap, mapFileName } from "../map/model.js";
-import { levelView, levelLabel, floorSquares, levelCount } from "../map/levels.js";
+import { levelView, wholeMapView, levelLabel, floorSquares, levelCount } from "../map/levels.js";
 import { renderMap, styleOf } from "../render/map-renderer.js";
 import { byId, createElement, showToast } from "./dom.js";
 import { openDialog, closeDialog, dialogButtons } from "./dialogs.js";
@@ -98,7 +98,7 @@ function showManualSave(data, isImage) {
   });
 }
 
-/** Saves `data` (a string or Blob) as `fileName` the best way available. */
+/** Saves `data` (a string or Blob) as `fileName` the best way available (resolves once offered). */
 async function offerFile(fileName, data, isImage) {
   if (await saveViaArtifact(fileName, data)) return;
   try {
@@ -110,11 +110,67 @@ async function offerFile(fileName, data, isImage) {
   }
 }
 
-function saveMap() {
-  offerFile(`${mapFileName(editor.map)}.json`, snapshot(), false);
+/** Saves the map as a .json file; the returned promise settles once the file has been offered. */
+export function saveMap() {
+  return offerFile(`${mapFileName(editor.map)}.json`, snapshot(), false);
 }
 
+/** Last export choice this session: "whole" map (every level) or "level" (this level, neighbours darker). */
+let exportScope = "whole";
+
+/** Export PNG: asks whole map or this level only when floors sit on more than one level. */
 function exportPng() {
+  const { map } = editor;
+  let floors = 0;
+  for (let z = 0; z < levelCount(map); z++) floors += floorSquares(map, z) > 0;
+  if (floors < 2) {
+    renderPng("whole", false);
+    return;
+  }
+  openDialog((box) => {
+    const option = (value, label, note) => {
+      const input = createElement("input", { type: "radio", name: "export-scope", value });
+      input.checked = value === exportScope;
+      return createElement("label", { className: "choice" }, [
+        input,
+        createElement("span", {}, [
+          createElement("b", { textContent: label }),
+          createElement("small", { textContent: note }),
+        ]),
+      ]);
+    };
+    const go = () => {
+      exportScope = box.querySelector('input[name="export-scope"]:checked')?.value || "whole";
+      closeDialog();
+      renderPng(exportScope, true);
+    };
+    box.append(
+      createElement("h3", { textContent: "Export PNG" }),
+      option(
+        "whole",
+        "Whole map",
+        "Every level from above: this level's floors, and the highest floor everywhere else.",
+      ),
+      option(
+        "level",
+        `Only this level (${levelLabel(map)})`,
+        "As the editor shows it: this level, with the floors just above and below it darker.",
+      ),
+      dialogButtons([
+        createElement("button", { textContent: "Cancel", onclick: closeDialog }),
+        createElement("button", {
+          className: "primary",
+          id: "export-go",
+          textContent: "Export",
+          onclick: go,
+        }),
+      ]),
+    );
+    box.querySelector("#export-go").focus();
+  });
+}
+
+function renderPng(scope, multiLevel) {
   const { map } = editor;
   const width = map.w * CELL + EXPORT_PADDING * 2;
   const height = map.h * CELL + EXPORT_PADDING * 2;
@@ -122,8 +178,12 @@ function exportPng() {
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
-  // The export is the current level as the 2D map shows it (drops and ledges drawn as cliffs).
-  renderMap(canvas.getContext("2d"), levelView(map), {
+  // Whole map: every level from above, all floors equally bright. This level: the editor's view,
+  // with floors on the neighbouring levels darkened and a yellow outline around its own. Cliff lines show the height changes in both.
+  const level = scope === "level";
+  renderMap(canvas.getContext("2d"), level ? levelView(map) : wholeMapView(map), {
+    shade: level,
+    outline: level,
     width: canvas.width,
     height: canvas.height,
     scale,
@@ -132,10 +192,8 @@ function exportPng() {
   });
   canvas.toBlob((blob) => {
     // When floors sit on more than one level, each export is one level: name the file after it.
-    let floors = 0;
-    for (let z = 0; z < levelCount(map); z++) floors += floorSquares(map, z) > 0;
     const label = levelLabel(map).replace("−", "minus ").replace("+", "plus ");
-    const level = floors > 1 ? ` - level ${label}` : "";
+    const level = multiLevel ? ` - level ${label}${scope === "level" ? " only" : ""}` : "";
     if (blob) offerFile(`${mapFileName(map)}${level}.png`, blob, true);
     else showToast("Could not make the image");
   }, "image/png");
