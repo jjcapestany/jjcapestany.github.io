@@ -38,14 +38,14 @@ const touchesOpenSquare = (map, x, y) => {
 };
 
 /** Diagonal hatching on rock squares next to open ones, like old printed dungeon maps. */
-function drawHatching(ctx, map, style) {
+function drawHatching(ctx, map, style, area) {
   const width = map.w * CELL;
   const height = map.h * CELL;
   ctx.save();
   ctx.beginPath();
   let any = false;
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
+  for (let y = area.y0; y < area.y1; y++) {
+    for (let x = area.x0; x < area.x1; x++) {
       if (isOpen(map, x, y) || !touchesOpenSquare(map, x, y)) continue;
       ctx.rect(x * CELL, y * CELL, CELL, CELL);
       any = true;
@@ -65,19 +65,19 @@ function drawHatching(ctx, map, style) {
   ctx.restore();
 }
 
-function drawTerrainAndFloorGrid(ctx, map, style) {
+function drawTerrainAndFloorGrid(ctx, map, style, area) {
   ctx.save();
   ctx.beginPath();
   let any = false;
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
+  for (let y = area.y0; y < area.y1; y++) {
+    for (let x = area.x0; x < area.x1; x++) {
       const terrain = terrainAt(map, x, y);
       if (terrain) drawTerrainCell(ctx, style, x, y, terrain);
     }
   }
-  shadeElevation(ctx, map);
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
+  shadeElevation(ctx, map, area);
+  for (let y = area.y0; y < area.y1; y++) {
+    for (let x = area.x0; x < area.x1; x++) {
       if (!isOpen(map, x, y)) continue;
       ctx.rect(x * CELL, y * CELL, CELL, CELL);
       any = true;
@@ -92,7 +92,7 @@ function drawTerrainAndFloorGrid(ctx, map, style) {
   ctx.restore();
 }
 
-function drawWalls(ctx, map, style) {
+function drawWalls(ctx, map, style, area) {
   ctx.strokeStyle = style.wall;
   ctx.lineWidth = 3.5;
   ctx.lineCap = "square";
@@ -101,8 +101,8 @@ function drawWalls(ctx, map, style) {
     ctx.shadowBlur = 8;
   }
   ctx.beginPath();
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
+  for (let y = area.y0; y < area.y1; y++) {
+    for (let x = area.x0; x < area.x1; x++) {
       if (!isOpen(map, x, y)) continue;
       const px = x * CELL;
       const py = y * CELL;
@@ -121,7 +121,7 @@ function drawWalls(ctx, map, style) {
   ctx.lineCap = "butt";
 }
 
-function drawObjectsAndLabels(ctx, map, style) {
+function drawObjectsAndLabels(ctx, map, style, area) {
   const labels = [];
   for (const key in map.obj) {
     const { x, y } = parseCellKey(key);
@@ -131,6 +131,7 @@ function drawObjectsAndLabels(ctx, map, style) {
       labels.push([item, x, y]);
       continue;
     }
+    if (x < area.x0 - 1 || x > area.x1 || y < area.y0 - 1 || y > area.y1) continue;
     drawObject(ctx, style, item, x, y, objectPose(map, x, y, item));
   }
 
@@ -155,8 +156,14 @@ function drawObjectsAndLabels(ctx, map, style) {
   }
 }
 
-/** Draws the map in map-pixel coordinates using the context's current transform. */
-export function drawMap(ctx, map, style = styleOf(map)) {
+/** The whole map as an area of squares: x0..x1, y0..y1 (end exclusive). */
+export const wholeMap = (map) => ({ x0: 0, y0: 0, x1: map.w, y1: map.h });
+
+/**
+ * Draws the map in map-pixel coordinates using the context's current transform. `area` limits the
+ * per-square work to the squares that will be seen (anything outside it may be left undrawn).
+ */
+export function drawMap(ctx, map, style = styleOf(map), area = wholeMap(map)) {
   ctx.fillStyle = style.rock;
   ctx.fillRect(0, 0, map.w * CELL, map.h * CELL);
   if (style.rgrid) {
@@ -164,11 +171,11 @@ export function drawMap(ctx, map, style = styleOf(map)) {
     ctx.lineWidth = 1;
     strokeGrid(ctx, map);
   }
-  if (style.hatch) drawHatching(ctx, map, style);
-  drawTerrainAndFloorGrid(ctx, map, style);
-  drawCliffs(ctx, map, style);
-  drawWalls(ctx, map, style);
-  drawObjectsAndLabels(ctx, map, style);
+  if (style.hatch) drawHatching(ctx, map, style, area);
+  drawTerrainAndFloorGrid(ctx, map, style, area);
+  drawCliffs(ctx, map, style, area);
+  drawWalls(ctx, map, style, area);
+  drawObjectsAndLabels(ctx, map, style, area);
 }
 
 /**

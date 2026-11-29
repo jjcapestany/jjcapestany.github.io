@@ -9,7 +9,7 @@ import { autosaveMap, loadSavedMap } from "./app/storage.js";
 import { sanitizeMap } from "./map/model.js";
 import { createSampleMap } from "./map/sample.js";
 import { initTools, setTool, setBrush } from "./ui/tools.js";
-import { initCanvasView, requestRedraw, updateStatus } from "./ui/canvas-view.js";
+import { initCanvasView, invalidateMapImage, requestRedraw, updateStatus } from "./ui/canvas-view.js";
 import { renderPalettes, renderStylePicker } from "./ui/palettes.js";
 import { renderRoomKey } from "./ui/room-key.js";
 import { initDialogs } from "./ui/dialogs.js";
@@ -19,6 +19,7 @@ import { initScreenshotControls, restoreSavedScreenshot } from "./ui/screenshot.
 import { initAutobuildPanel, syncControls as syncAutobuildControls } from "./ui/autobuild-panel.js";
 import { initPointer } from "./ui/pointer.js";
 import { initElevationPanel, syncElevationControls } from "./ui/elevation-panel.js";
+import { initViewSwitch } from "./ui/view-switch.js";
 
 const saveSoon = () => autosaveMap(snapshot);
 
@@ -60,6 +61,7 @@ initScreenshotControls();
 initAutobuildPanel();
 initPointer();
 initElevationPanel();
+initViewSwitch();
 
 syncMapControls();
 syncUndoButtons();
@@ -74,6 +76,7 @@ restoreSavedScreenshot().then(syncAutobuildControls);
 
 // Canvas text uses the web fonts: redraw once they have loaded.
 document.fonts?.ready.then(() => {
+  invalidateMapImage();
   requestRedraw();
   renderPalettes();
 });

@@ -18,9 +18,9 @@ const TICK_SPACING = 6;
 const TICK_LENGTH = 4;
 
 /** Lightens raised squares and darkens sunken ones (drawn over terrain, under the grid). */
-export function shadeElevation(ctx, map) {
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
+export function shadeElevation(ctx, map, area) {
+  for (let y = area.y0; y < area.y1; y++) {
+    for (let x = area.x0; x < area.x1; x++) {
       const level = elevationAt(map, x, y);
       if (!level) continue;
       const alpha = Math.min(
@@ -62,7 +62,7 @@ function drawCliff(ctx, x1, y1, x2, y2, nx, ny, drop) {
 }
 
 /** Cliff lines between open squares of different height, except where stairs or a ramp cross them. */
-export function drawCliffs(ctx, map, style) {
+export function drawCliffs(ctx, map, style, area) {
   const climbing = climbingSquares(map);
   const crossable = (axis, a, b) =>
     climbing[axis].has(cellKey(a[0], a[1])) || climbing[axis].has(cellKey(b[0], b[1]));
@@ -71,8 +71,8 @@ export function drawCliffs(ctx, map, style) {
   ctx.lineWidth = CLIFF_WIDTH;
   ctx.lineCap = "butt";
   ctx.beginPath();
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
+  for (let y = area.y0; y < area.y1; y++) {
+    for (let x = area.x0; x < area.x1; x++) {
       if (!isOpen(map, x, y)) continue;
       const here = elevationAt(map, x, y);
       // Each edge is handled once: from the square on its left or top.

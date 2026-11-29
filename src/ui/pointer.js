@@ -24,7 +24,15 @@ import {
   toggleRoomNumber,
 } from "../map/editing.js";
 import { showToast } from "./dom.js";
-import { canvas, cellAtPoint, requestRedraw, updateStatus, zoomAt, zoomBy } from "./canvas-view.js";
+import {
+  canvas,
+  cellAtPoint,
+  invalidateSquares,
+  requestRedraw,
+  updateStatus,
+  zoomAt,
+  zoomBy,
+} from "./canvas-view.js";
 import { setTool, setBrush, setSpaceHeld, shapeCells, toolForShortcut } from "./tools.js";
 import { isDialogOpen, closeDialog, showLabelDialog } from "./dialogs.js";
 import { finishAutoBuild, isPickingColour, pickFloorColour } from "./autobuild-panel.js";
@@ -52,7 +60,8 @@ function startPinch() {
   requestRedraw();
 }
 
-function removeObjectAt(at) {
+/** Removes the object on a square (right-click), with undo. Also used by the 3D view. */
+export function removeObjectAt(at) {
   const key = cellKey(at.x, at.y);
   if (!editor.map.obj[key]) return;
   recordUndo();
@@ -61,7 +70,7 @@ function removeObjectAt(at) {
 }
 
 /** The edit a brush stroke makes at each square it passes, or null if the tool isn't a brush. */
-function brushStrokeFor(tool) {
+export function brushStrokeFor(tool) {
   if (tool === "paint" || tool === "erase") {
     const terrain = paintTerrain();
     return (at) => paintBrush(editor.map, at, editor.brush, terrain);
@@ -80,6 +89,9 @@ const CLICK_ACTIONS = {
   stamp: (at) => stampObject(editor.map, at, editor.stamp),
   num: (at) => toggleRoomNumber(editor.map, at),
 };
+
+/** The single-click edit for a tool, or undefined. */
+export const clickActionFor = (tool) => CLICK_ACTIONS[tool];
 
 function onPointerDown(event) {
   canvas.setPointerCapture(event.pointerId);
@@ -122,6 +134,7 @@ function onPointerDown(event) {
   if (brushStroke) {
     editor.drag = { type: "paint", last: at, apply: brushStroke };
     brushStroke(at);
+    invalidateSquares(at, at, editor.brush);
     requestRedraw();
     return;
   }
@@ -167,6 +180,7 @@ function onPointerMove(event) {
     case "paint":
       if (moved) {
         for (const [x, y] of lineCells(drag.last, at)) drag.apply({ x, y });
+        invalidateSquares(drag.last, at, editor.brush);
         drag.last = at;
       }
       break;

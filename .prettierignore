@@ -2,3 +2,4 @@ node_modules
 eval
 *.md
 package-lock.json
+vendor

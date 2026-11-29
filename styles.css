@@ -262,6 +262,72 @@ main {
   border-radius: 0 3px 3px 0;
 }
 
+/* 3D view: covers the stage; the 2D canvas and zoom buttons hide while it is open */
+
+.view3d {
+  position: absolute;
+  inset: 0;
+  background: #0b0b0c;
+}
+#view3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.stage.grab #view3d-canvas {
+  cursor: grab;
+}
+.stage.is-3d #map-canvas,
+.stage.is-3d .zoom {
+  display: none;
+}
+.view3d-bar {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  pointer-events: none;
+}
+.view3d-bar > * {
+  pointer-events: auto;
+}
+.view3d-bar .check {
+  margin: 0;
+  padding: 0 8px;
+  min-height: 30px;
+  background: var(--chrome);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+#view3d-exit {
+  margin-left: auto;
+}
+.view3d-help {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  margin: 0;
+  max-width: min(520px, calc(100% - 12px));
+  padding: 5px 8px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #e6e4dc;
+  font-size: 11px;
+  border-radius: 3px;
+  pointer-events: none;
+}
+#toggle-3d.active {
+  background: var(--pressed);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
 /* side panel */
 
 .panel {

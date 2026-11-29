@@ -1,11 +1,20 @@
-/** The editor canvas: drawing the map with live overlays, pan/zoom, and the status line. */
+/**
+ * The editor canvas: drawing the map with live overlays, pan/zoom, and the status line.
+ *
+ * Drawing a big map takes tens of milliseconds, too slow to repeat on every mouse move, so the map
+ * is painted once into an offscreen image and each frame just copies it and adds the overlays.
+ * The image is repainted (all of it, or only the squares a brush stroke touched) when the map
+ * changes, and at a new resolution when zooming crosses a power of two. When zoomed in so far that
+ * the image would be too big, only the squares on screen are drawn, straight onto the canvas.
+ */
 import { CELL } from "../constants.js";
+import { on } from "../app/events.js";
 import { TERRAINS, FLOOR } from "../data/terrain.js";
 import { editor, view, reference, ZOOM_LIMITS } from "../app/state.js";
 import { inBounds, terrainAt, elevationAt, formatElevation } from "../map/model.js";
 import { clamp } from "../map/grid.js";
 import { brushCells } from "../map/editing.js";
-import { renderMap, styleOf } from "../render/map-renderer.js";
+import { drawMap, styleOf } from "../render/map-renderer.js";
 import { byId } from "./dom.js";
 import { shapeCells, hoverSize, isNavigationTool } from "./tools.js";
 
@@ -45,14 +54,118 @@ function drawOverlays() {
   }
 }
 
+/** Largest offscreen map image, in device pixels. */
+const IMAGE_LIMIT = { side: 8192, area: 32e6 };
+/** Extra squares repainted around a change: walls, hatching and object turns depend on neighbours. */
+const REPAINT_MARGIN = 2;
+
+const mapImage = {
+  canvas: document.createElement("canvas"),
+  map: null,
+  scale: 0,
+  /** null = up to date, "all", or an area of squares { x0, y0, x1, y1 } to repaint. */
+  stale: "all",
+};
+
+/** Marks the whole map image for repainting. */
+export function invalidateMapImage() {
+  mapImage.stale = "all";
+}
+
+/** Marks the squares between a and b (inclusive, grown by `size`) for repainting. */
+export function invalidateSquares(a, b, size = 1) {
+  if (mapImage.stale === "all") return;
+  const area = {
+    x0: Math.min(a.x, b.x) - size,
+    y0: Math.min(a.y, b.y) - size,
+    x1: Math.max(a.x, b.x) + size + 1,
+    y1: Math.max(a.y, b.y) + size + 1,
+  };
+  const old = mapImage.stale;
+  mapImage.stale = old
+    ? {
+        x0: Math.min(old.x0, area.x0),
+        y0: Math.min(old.y0, area.y0),
+        x1: Math.max(old.x1, area.x1),
+        y1: Math.max(old.y1, area.y1),
+      }
+    : area;
+}
+
+/** Image scale for a zoom: the next power of two up, or 0 if that image would be too big. */
+function imageScaleFor(pixelsPerMapPixel, map) {
+  const scale = 2 ** Math.ceil(Math.log2(pixelsPerMapPixel));
+  const width = map.w * CELL * scale;
+  const height = map.h * CELL * scale;
+  const fits = width <= IMAGE_LIMIT.side && height <= IMAGE_LIMIT.side && width * height <= IMAGE_LIMIT.area;
+  return fits ? scale : 0;
+}
+
+const clampArea = (map, a) => ({
+  x0: Math.max(0, a.x0),
+  y0: Math.max(0, a.y0),
+  x1: Math.min(map.w, a.x1),
+  y1: Math.min(map.h, a.y1),
+});
+
+function updateMapImage(map, scale) {
+  const image = mapImage.canvas;
+  const g = image.getContext("2d");
+  if (mapImage.map !== map || mapImage.scale !== scale) mapImage.stale = "all";
+  if (mapImage.stale === "all") {
+    image.width = Math.ceil(map.w * CELL * scale);
+    image.height = Math.ceil(map.h * CELL * scale);
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    drawMap(g, map);
+  } else if (mapImage.stale) {
+    const area = clampArea(map, mapImage.stale);
+    const m = REPAINT_MARGIN;
+    g.save();
+    g.setTransform(scale, 0, 0, scale, 0, 0);
+    g.beginPath();
+    g.rect(area.x0 * CELL, area.y0 * CELL, (area.x1 - area.x0) * CELL, (area.y1 - area.y0) * CELL);
+    g.clip();
+    drawMap(
+      g,
+      map,
+      styleOf(map),
+      clampArea(map, { x0: area.x0 - m, y0: area.y0 - m, x1: area.x1 + m, y1: area.y1 + m }),
+    );
+    g.restore();
+  }
+  mapImage.map = map;
+  mapImage.scale = scale;
+  mapImage.stale = null;
+}
+
+/** Squares visible in the canvas, plus a margin. */
+function visibleArea(map) {
+  const rect = canvas.getBoundingClientRect();
+  const a = cellAtPoint(0, 0);
+  const b = cellAtPoint(rect.width, rect.height);
+  return clampArea(map, { x0: a.x - 1, y0: a.y - 1, x1: b.x + 2, y1: b.y + 2 });
+}
+
 function render() {
-  renderMap(ctx, editor.map, {
-    width: canvas.width,
-    height: canvas.height,
-    scale: devicePixelRatio || 1,
-    view,
-    background: styleOf(editor.map).out,
-  });
+  const { map } = editor;
+  const dpr = devicePixelRatio || 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = styleOf(map).out;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(dpr * view.z, 0, 0, dpr * view.z, dpr * view.x, dpr * view.y);
+
+  const scale = imageScaleFor(dpr * view.z, map);
+  if (scale) {
+    updateMapImage(map, scale);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(mapImage.canvas, 0, 0, map.w * CELL, map.h * CELL);
+  } else {
+    // Zoomed in too far for an image of the whole map: few squares are on screen, draw just those.
+    // The image is no longer kept in step, so start over when zooming back out.
+    mapImage.stale = "all";
+    drawMap(ctx, map, styleOf(map), visibleArea(map));
+  }
   drawOverlays();
 }
 
@@ -120,6 +233,7 @@ export function fitView() {
 
 /** Keeps the canvas backing store matched to its size and fits the map on first layout. */
 export function initCanvasView() {
+  on("map", invalidateMapImage);
   let fitted = false;
   new ResizeObserver(() => {
     const rect = canvas.getBoundingClientRect();

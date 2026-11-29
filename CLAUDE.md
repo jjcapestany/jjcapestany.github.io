@@ -1,7 +1,8 @@
 # Dungeon Map Maker
 
 A static web app for making grid-based D&D battle maps, mainly by recreating World of Warcraft dungeons.
-Plain ES modules, no build step, no runtime dependencies besides Google Fonts. 1 square = 5 ft.
+Plain ES modules, no build step, no runtime dependencies besides Google Fonts and three.js, which is vendored
+(`vendor/three/three.module.min.js`, r170, mapped to `"three"` by the import map in `index.html`). 1 square = 5 ft.
 Deployed to GitHub Pages (isthisagrilledcheese.com) by `.github/workflows/static.yml` on every push to `main`.
 
 It was first built in a Claude chat as a single-file claude.ai artifact, then split into modules here.
@@ -12,7 +13,8 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - `npm run lint` (ESLint) and `npm run format` (Prettier, width 110) before committing.
 - Browser tests (Python + Playwright, they start their own local server):
   `python tests/browser_test.py` (auto-build accuracy), `python tests/features_test.py [shots_dir]`
-  (auto style, tinted floors, Tidy edges + undo, elevation, object previews), `python tests/download_test.py` (Save/Export).
+  (auto style, tinted floors, Tidy edges + undo, elevation, object previews), `python tests/download_test.py` (Save/Export),
+  `python tests/view3d_test.py [shots_dir]` (3D view: every terrain/object renders, editing, walking; software WebGL).
   Setup: `pip install playwright numpy pillow scipy && playwright install chromium`.
 
 ## Compatibility rules (saved maps and autosaves depend on these)
@@ -52,6 +54,11 @@ It was first built in a Claude chat as a single-file claude.ai artifact, then sp
 - `src/ui/` DOM: tools, canvas view, pointer/keyboard, palettes, room key, dialogs, files, map controls,
   screenshot overlay, auto-build panel. Any manual edit calls `finishAutoBuild()` first.
 - Save/Export use claude.ai's `downloads` capability when present, else a Blob download, else a dialog.
+- 2D drawing is cached (`src/ui/canvas-view.js`): the map is painted once into an offscreen image (power-of-two
+  scale, max 8192 px a side / 32 Mpx) and frames just copy it plus overlays. The "map" event repaints it all;
+  brush strokes mid-drag call `invalidateSquares` to repaint only what they touched. Anything that changes the map
+  without emitting "map" must invalidate it too, or the 2D view goes stale. Zoomed in past the image limit,
+  `drawMap(..., area)` draws only the visible squares.
 
 ## Auto-build algorithm (`src/autobuild/classify.js`)
 Modes: **WoW map** (`parchment`, auto-selected when the image median looks like parchment), Brightness (Otsu
@@ -79,6 +86,23 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
 - `eval/algo6.py` = Python reference of the WoW-map algorithm; `eval/algo.py:score()` gives accuracy + per-class
   recall/precision; `eval/viz.py` overlays errors on the screenshot.
 - When the user supplies another screenshot + hand-made map, add it to eval/ and check params don't overfit one map.
+
+## 3D view (`src/view3d/`)
+- "3D view" button in the header (`src/ui/view-switch.js`) swaps the stage to a WebGL canvas; `viewer.js` and three.js
+  are only imported on first open. "2D map" / "Back to 2D" switch back. It's for exploring and editing, not export.
+- Look: "slightly realistic" on purpose (the 2D map is the cartoony one). Procedural tileable textures
+  (`textures.js`: flagstones, planks, liquids, lava...; colour + bump + glow maps, no image files), PBR materials
+  per terrain tinted by the map style (`materials.js`), shadowed key light, flickering point lights from braziers,
+  portals, candles and lava pools (fixed pool of 12 to avoid shader recompiles), a torch in walk mode.
+- Geometry (`scene-builder.js`): 1 unit = 1 square, map y = world z. Each square has a top height (elevation
+  `level * elevStep / 5`, liquids/pits sunk per recipe `sink`, rock at wall height); vertical faces fill every
+  height difference. Quads merge per material; a 150×150 map rebuilds in ~50 ms, so the scene simply rebuilds on
+  every "map" event and during brush strokes. Stairs/ramps become steps/slopes between the heights along their walk
+  axis (`walkAxis`). Objects are primitive models in `objects3d.js`, turned by `objectPose`.
+- Cameras: Orbit (right-drag turn, middle-drag pan, wheel zoom, WASD move) and Walk (first person, WASD, Shift runs,
+  climbs at most 5 ft without stairs). Walls Full/Low is remembered per camera (orbit low, walk full).
+- Editing reuses `brushStrokeFor` / `clickActionFor` / `removeObjectAt` from `src/ui/pointer.js`, with normal undo.
+  Room numbers, labels and screenshot moving stay 2D-only.
 
 ## How the user plays
 Exported PNGs go into D&D Beyond's VTT, which has no grid of its own: the map's grid lines are the play grid and the
