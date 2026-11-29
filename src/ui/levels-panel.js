@@ -1,10 +1,10 @@
 /**
  * The Levels panel (switch, add and delete 5 ft levels; room height; indoors/outdoors) and the
- * Height tool controls. See src/map/levels.js for the model.
+ * Height tool controls. See src/map/levels.js for the model
+ * and src/map/carving.js for the Height tool.
  */
 import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
-import { recordUndo, dropLastUndo, snapshot } from "../app/history.js";
 import {
   levelCount,
   levelLabel,
@@ -20,6 +20,7 @@ import { byId, createElement, showToast, setActiveButtons } from "./dom.js";
 import { openDialog, closeDialog, dialogButtons } from "./dialogs.js";
 import { finishAutoBuild } from "./autobuild-panel.js";
 import { setTool } from "./tools.js";
+import { applyEdit } from "./map-edits.js";
 
 /** Switches to level z (not an undo step: undo brings you back to where an edit was made). */
 export function goToLevel(z) {
@@ -42,18 +43,11 @@ export function stepLevel(direction) {
   showToast(`Level ${levelLabel(editor.map)}`);
 }
 
-/** Applies a change to the map as one undo step. */
+/** Applies a change to the map as one undo step, then shows `message` if it changed anything. */
 function edit(change, message) {
-  finishAutoBuild();
-  const before = snapshot();
-  recordUndo(before);
-  if (!change(editor.map)) {
-    dropLastUndo(before);
-    return false;
-  }
-  emit("map");
-  if (message) showToast(message);
-  return true;
+  const changed = applyEdit(change);
+  if (changed && message) showToast(message);
+  return changed;
 }
 
 function add(below) {

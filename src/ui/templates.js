@@ -1,17 +1,14 @@
 /** The Templates button: pick a ready-made map (src/data/templates.js) to start from. */
 import { TEMPLATES } from "../data/templates.js";
-import { editor } from "../app/state.js";
-import { emit } from "../app/events.js";
-import { recordUndo } from "../app/history.js";
 import { readMapFile } from "../map/map-file.js";
-import { wholeMapView, levelCount } from "../map/levels.js";
+import { levelCount } from "../map/levels.js";
+import { wholeMapView } from "../map/level-view.js";
 import { renderMap, styleOf } from "../render/map-renderer.js";
 import { CELL } from "../constants.js";
 import { byId, createElement, showToast } from "./dom.js";
 import { openDialog, closeDialog, dialogButtons } from "./dialogs.js";
-import { fitView } from "./canvas-view.js";
-import { finishAutoBuild } from "./autobuild-panel.js";
 import { askBeforeReplacing } from "./map-controls.js";
+import { replaceMap } from "./map-edits.js";
 
 const THUMB = { width: 168, height: 120 };
 
@@ -52,11 +49,7 @@ function useTemplate(template) {
       showToast("That template could not be loaded");
       return;
     }
-    finishAutoBuild();
-    recordUndo();
-    editor.map = map;
-    emit("map");
-    fitView();
+    replaceMap(map);
     showToast(`Opened the ${template.name} template. Undo brings the old map back.`);
   });
 }

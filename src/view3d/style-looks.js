@@ -1,7 +1,8 @@
 /**
  * How each map style looks in 3D: the floor (plain Floor squares, and the base of Rubble, Web and
  * Crystal; Tiles and Cobbles take its colours), rock walls, the tops of rock (cut tops, the indoor
- * roof seen from above) and ceilings (rock seen from below; dark rock unless given). Keyed by map style key. Each part is a texture recipe for textures.js: `kind` (painter),
+ * roof seen from above) and ceilings (rock seen from below; dark rock unless given). Keyed by map
+ * style key. Each part is a texture recipe for textures.js: `kind` (painter),
  * colours c1/c2 (hex), optional painter settings (period, speck, speckK) and `rough`.
  * A style with no entry, or a missing part, falls back to colours derived from the 2D style.
  *

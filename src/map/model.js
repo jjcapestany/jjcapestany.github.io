@@ -14,9 +14,11 @@
  *   notes      { roomNumber: text }, shared by all levels
  *
  * serializeMap/deserializeMap copy this state as-is for undo; they are not the file format.
+ * Reading squares of the current level: squares.js. Levels: levels.js.
  */
 import { ROCK } from "../data/terrain.js";
 import { DEFAULT_STYLE } from "../data/map-styles.js";
+import { parseCellKey, terrainAt } from "./squares.js";
 import { DEFAULT_ROOM_HEIGHT, blankLayer, maxLevelsFor, resizeStoredLevels } from "./levels.js";
 
 export const DEFAULT_TITLE = "Untitled dungeon";
@@ -37,30 +39,6 @@ export function createBlankMap(width, height) {
     top: "indoors",
     notes: {},
   };
-}
-
-export const cellKey = (x, y) => `${x},${y}`;
-
-export function parseCellKey(key) {
-  const [x, y] = key.split(",").map(Number);
-  return { x, y };
-}
-
-export const inBounds = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
-
-/** Terrain at a square of the current level (or of a flat level view); outside the map is rock. */
-export const terrainAt = (map, x, y) => (inBounds(map, x, y) ? map.cells[y * map.w + x] : ROCK);
-
-export const isOpen = (map, x, y) => terrainAt(map, x, y) !== ROCK;
-
-/** Rise of an open square in a flat level view (see levelView); 0 for rock and outside. */
-export const elevationAt = (map, x, y) => (map.elev && isOpen(map, x, y) ? map.elev[y * map.w + x] : 0);
-
-/** Sets terrain on the current level without carving (use paintSquare for edits). */
-export function setTerrain(map, x, y, terrain) {
-  if (!inBounds(map, x, y)) return;
-  map.cells[y * map.w + x] = terrain;
-  if (terrain === ROCK) delete map.obj[cellKey(x, y)];
 }
 
 export const serializeMap = (map) => JSON.stringify(map);

@@ -30,7 +30,8 @@ import { MAP_SIZE, MAX_TITLE_LENGTH, MAX_LABEL_LENGTH, MAX_NOTE_LENGTH } from ".
 import { TERRAINS, ROCK, WATER } from "../data/terrain.js";
 import { MAP_STYLES, DEFAULT_STYLE } from "../data/map-styles.js";
 import { OBJECT_LABELS, ROOM_NUMBER, TEXT_LABEL } from "../data/objects.js";
-import { createBlankMap, cellKey, parseCellKey, DEFAULT_TITLE } from "./model.js";
+import { createBlankMap, DEFAULT_TITLE } from "./model.js";
+import { cellKey, parseCellKey } from "./squares.js";
 import { ROOM_HEIGHTS, TOPS, MAX_LEVELS, blankLayer, maxLevelsFor, layerOf, levelCount } from "./levels.js";
 
 export const FILE_FORMAT = "griddle-map";

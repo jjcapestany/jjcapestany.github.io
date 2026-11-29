@@ -1,6 +1,11 @@
 /**
- * Terrain drawing. Each square is filled with its terrain colour and then decorated with a pattern.
+ * Terrain drawing. Each square is filled with its terrain colour and then decorated:
+ *  - Water, Lava, Pit and Rubble (the first terrains) are drawn in the map style's own colours
+ *    (BUILT_IN_DECORATIONS), so every style has its own water and lava,
+ *  - every other terrain has a `pattern` (src/data/terrain.js) drawn by TERRAIN_PATTERNS in its
+ *    `marks` colour, or the style's ink.
  * Decorations are positioned with a per-square hash so neighbouring squares don't look identical.
+ * Painters draw on one CELL-sized square (32 map pixels), so their offsets are in map pixels.
  */
 import { CELL } from "../constants.js";
 import { TERRAINS, FLOOR, WATER, LAVA, PIT, RUBBLE } from "../data/terrain.js";
@@ -13,30 +18,30 @@ import { dot, cellHash } from "./canvas-utils.js";
  * mark colour already set as ctx stroke and fill.
  */
 const TERRAIN_PATTERNS = {
+  /** Three wavy lines (Deep water). */
   waves(ctx, { px, py, hash }) {
     ctx.beginPath();
     for (let i = 0; i < 3; i++) {
-      const yy = py + 7 + i * 9 + (hash % 3),
-        xx = px + 4 + ((hash >>> (i * 4)) % 8);
+      const yy = py + 7 + i * 9 + (hash % 3);
+      const xx = px + 4 + ((hash >>> (i * 4)) % 8);
       ctx.moveTo(xx, yy);
       ctx.quadraticCurveTo(xx + 4, yy - 4, xx + 8, yy);
       ctx.quadraticCurveTo(xx + 12, yy + 4, xx + 16, yy);
     }
     ctx.stroke();
   },
+  /** Branching cracks (Ice). */
   cracks(ctx, { px, py, rand, print }) {
     ctx.lineWidth = 1.2;
     ctx.beginPath();
-    {
-      const a = px + 6 + (rand(0) % 10),
-        b = px + 14 + (rand(1) % 12);
-      ctx.moveTo(a, py + 3);
-      ctx.lineTo(a + 5, py + 14);
-      ctx.lineTo(a + 1, py + 22);
-      ctx.moveTo(a + 5, py + 14);
-      ctx.lineTo(b, py + 19);
-      ctx.lineTo(b + 3, py + 29);
-    }
+    const a = px + 6 + (rand(0) % 10);
+    const b = px + 14 + (rand(1) % 12);
+    ctx.moveTo(a, py + 3);
+    ctx.lineTo(a + 5, py + 14);
+    ctx.lineTo(a + 1, py + 22);
+    ctx.moveTo(a + 5, py + 14);
+    ctx.lineTo(b, py + 19);
+    ctx.lineTo(b + 3, py + 29);
     ctx.stroke();
     ctx.strokeStyle = print ? "#000" : "#fff";
     ctx.lineWidth = 2;
@@ -45,15 +50,17 @@ const TERRAIN_PATTERNS = {
     ctx.lineTo(px + 10, py + CELL - 12);
     ctx.stroke();
   },
+  /** Scattered specks (Snow, Sand, Dirt). */
   dots(ctx, { px, py, hash }) {
     for (let i = 0; i < 7; i++)
       dot(ctx, px + 4 + ((hash >>> (i * 3)) % 24), py + 4 + ((hash >>> (i * 4 + 2)) % 24), 1.1);
   },
+  /** Three grass tufts (Grass). */
   tufts(ctx, { px, py, hash }) {
     ctx.beginPath();
     for (let i = 0; i < 3; i++) {
-      const cx = px + 6 + ((hash >>> (i * 5)) % 20),
-        cy = py + 9 + ((hash >>> (i * 6 + 1)) % 17);
+      const cx = px + 6 + ((hash >>> (i * 5)) % 20);
+      const cy = py + 9 + ((hash >>> (i * 6 + 1)) % 17);
       ctx.moveTo(cx - 3, cy - 5);
       ctx.lineTo(cx, cy);
       ctx.lineTo(cx + 3, cy - 5);
@@ -62,11 +69,12 @@ const TERRAIN_PATTERNS = {
     }
     ctx.stroke();
   },
+  /** Two mushroom caps on stalks (Mushrooms). */
   shrooms(ctx, { px, py, hash }) {
     for (let i = 0; i < 2; i++) {
-      const cx = px + 8 + ((hash >>> (i * 5)) % 16),
-        cy = py + 12 + ((hash >>> (i * 7)) % 12),
-        r = 4 + i;
+      const cx = px + 8 + ((hash >>> (i * 5)) % 16);
+      const cy = py + 12 + ((hash >>> (i * 7)) % 12);
+      const r = 4 + i;
       ctx.beginPath();
       ctx.arc(cx, cy, r, Math.PI, 0);
       ctx.closePath();
@@ -74,6 +82,7 @@ const TERRAIN_PATTERNS = {
       ctx.fillRect(cx - 1, cy, 2, r);
     }
   },
+  /** Two roots winding across the square (Roots). */
   roots(ctx, { px, py, rand }) {
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -90,9 +99,10 @@ const TERRAIN_PATTERNS = {
     ctx.quadraticCurveTo(px + 14, py + 18, px + 10 + (rand(5) % 14), py + 12);
     ctx.stroke();
   },
+  /** A web from an off-centre hub: eight spokes to the edges and two rings (Web). */
   web(ctx, { px, py, rand }) {
-    const cx = px + 10 + (rand(0) % 12),
-      cy = py + 10 + (rand(1) % 12);
+    const cx = px + 10 + (rand(0) % 12);
+    const cy = py + 10 + (rand(1) % 12);
     ctx.lineWidth = 0.9;
     ctx.beginPath();
     const pts = [
@@ -111,19 +121,20 @@ const TERRAIN_PATTERNS = {
     }
     for (const k of [0.35, 0.7]) {
       pts.forEach(([a, b], i) => {
-        const X = cx + (a - cx) * k,
-          Y = cy + (b - cy) * k;
+        const X = cx + (a - cx) * k;
+        const Y = cy + (b - cy) * k;
         i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
       });
       ctx.closePath();
     }
     ctx.stroke();
   },
+  /** Two upright crystal shards with a highlight (Crystal). */
   shards(ctx, { px, py, hash, print }) {
     for (let i = 0; i < 2; i++) {
-      const cx = px + 9 + ((hash >>> (i * 5)) % 14),
-        cy = py + 20 + ((hash >>> (i * 6)) % 8),
-        hh = 10 + ((hash >>> (i * 3)) % 6);
+      const cx = px + 9 + ((hash >>> (i * 5)) % 14);
+      const cy = py + 20 + ((hash >>> (i * 6)) % 8);
+      const hh = 10 + ((hash >>> (i * 3)) % 6);
       ctx.beginPath();
       ctx.moveTo(cx - 4, cy);
       ctx.lineTo(cx, cy - hh);
@@ -138,11 +149,12 @@ const TERRAIN_PATTERNS = {
       ctx.stroke();
     }
   },
+  /** Reed stalks and a bubble (Swamp). */
   reeds(ctx, { px, py, hash, rand }) {
     ctx.beginPath();
     for (let i = 0; i < 3; i++) {
-      const cx = px + 6 + ((hash >>> (i * 5)) % 20),
-        cy = py + 12 + ((hash >>> (i * 6)) % 14);
+      const cx = px + 6 + ((hash >>> (i * 5)) % 20);
+      const cy = py + 12 + ((hash >>> (i * 6)) % 14);
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx - 1, cy - 8);
       ctx.moveTo(cx + 3, cy);
@@ -154,6 +166,7 @@ const TERRAIN_PATTERNS = {
     ctx.arc(px + 8 + (rand(6) % 16), py + 24 + (rand(7) % 4), 2, 0, 7);
     ctx.stroke();
   },
+  /** Three bubbles (Slime). */
   bubbles(ctx, { px, py, hash }) {
     ctx.lineWidth = 1.3;
     for (let i = 0; i < 3; i++) {
@@ -179,11 +192,12 @@ const TERRAIN_PATTERNS = {
       );
     }
   },
+  /** Two small swirls (Void). */
   swirl(ctx, { px, py, hash }) {
     ctx.lineWidth = 1.5;
     for (let i = 0; i < 2; i++) {
-      const cx = px + 9 + ((hash >>> (i * 5)) % 14),
-        cy = py + 9 + ((hash >>> (i * 6)) % 14);
+      const cx = px + 9 + ((hash >>> (i * 5)) % 14);
+      const cy = py + 9 + ((hash >>> (i * 6)) % 14);
       ctx.beginPath();
       ctx.arc(cx, cy, 5, 0, 4.2);
       ctx.stroke();
@@ -192,13 +206,14 @@ const TERRAIN_PATTERNS = {
       ctx.stroke();
     }
   },
+  /** Two bones, drawn as an outlined pale stroke with knobbed ends (Bones). */
   bones(ctx, { px, py, hash, print, ink }) {
     for (let i = 0; i < 2; i++) {
-      const cx = px + 9 + ((hash >>> (i * 5)) % 14),
-        cy = py + 9 + ((hash >>> (i * 6)) % 14),
-        a = ((hash >>> (i * 2)) % 4) * 0.8,
-        dx = Math.cos(a) * 6,
-        dy = Math.sin(a) * 6;
+      const cx = px + 9 + ((hash >>> (i * 5)) % 14);
+      const cy = py + 9 + ((hash >>> (i * 6)) % 14);
+      const a = ((hash >>> (i * 2)) % 4) * 0.8;
+      const dx = Math.cos(a) * 6;
+      const dy = Math.sin(a) * 6;
       ctx.strokeStyle = ink;
       ctx.lineWidth = 3.6;
       ctx.beginPath();
@@ -221,6 +236,7 @@ const TERRAIN_PATTERNS = {
       }
     }
   },
+  /** Floorboards: four rows with staggered joints (Wood). */
   planks(ctx, { px, py, hash }) {
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -235,6 +251,7 @@ const TERRAIN_PATTERNS = {
     }
     ctx.stroke();
   },
+  /** Four tiles per square, two of them shaded (Tiles). */
   tiles(ctx, { px, py, print }) {
     ctx.fillStyle = print ? "rgba(0,0,0,.08)" : "rgba(0,0,0,.06)";
     ctx.fillRect(px, py, CELL / 2, CELL / 2);
@@ -247,15 +264,17 @@ const TERRAIN_PATTERNS = {
     ctx.lineTo(px + CELL, py + CELL / 2);
     ctx.stroke();
   },
+  /** A border inset from the edge, so a carpeted area reads as one rug (Carpet). */
   carpet(ctx, { px, py }) {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(px + 3.5, py + 3.5, CELL - 7, CELL - 7);
   },
+  /** Two flat ripples (Shallow water). */
   ripples(ctx, { px, py, hash }) {
     ctx.lineWidth = 1.1;
     for (let i = 0; i < 2; i++) {
-      const cx = px + 8 + ((hash >>> (i * 5)) % 16),
-        cy = py + 9 + ((hash >>> (i * 6)) % 14);
+      const cx = px + 8 + ((hash >>> (i * 5)) % 16);
+      const cy = py + 9 + ((hash >>> (i * 6)) % 14);
       ctx.beginPath();
       ctx.ellipse(cx, cy, 6, 2.5, 0, 0, 7);
       ctx.stroke();
@@ -265,12 +284,13 @@ const TERRAIN_PATTERNS = {
       dot(ctx, px + 4 + ((hash >>> (i * 4 + 1)) % 24), py + 4 + ((hash >>> (i * 3 + 2)) % 24), 1.4);
     ctx.globalAlpha = 1;
   },
+  /** Arrows of fast water (Rapids, hidden: old maps load it as Water). */
   streaks(ctx, { px, py, hash }) {
     ctx.lineWidth = 1.6;
     ctx.beginPath();
     for (let i = 0; i < 3; i++) {
-      const yy = py + 6 + i * 9 + ((hash >>> (i * 3)) % 4),
-        xx = px + 2 + ((hash >>> (i * 5)) % 8);
+      const yy = py + 6 + i * 9 + ((hash >>> (i * 3)) % 4);
+      const xx = px + 2 + ((hash >>> (i * 5)) % 8);
       ctx.moveTo(xx, yy);
       ctx.lineTo(xx + 14, yy);
       ctx.moveTo(xx + 10, yy - 3);
@@ -279,6 +299,7 @@ const TERRAIN_PATTERNS = {
     }
     ctx.stroke();
   },
+  /** Three tilted puddle blobs (Mud, Blood). */
   blobs(ctx, { px, py, hash }) {
     for (let i = 0; i < 3; i++) {
       ctx.beginPath();
@@ -294,50 +315,51 @@ const TERRAIN_PATTERNS = {
       ctx.fill();
     }
   },
+  /** Branching cracks with a glow (Cooled lava). */
   glowcracks(ctx, { px, py, rand }) {
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    {
-      const a = px + 4 + (rand(0) % 8),
-        b = py + 4 + (rand(1) % 8);
-      ctx.moveTo(a, b);
-      ctx.lineTo(a + 9, b + 7);
-      ctx.lineTo(a + 8, b + 16);
-      ctx.lineTo(px + CELL - 3, py + CELL - 4 - (rand(2) % 8));
-      ctx.moveTo(a + 9, b + 7);
-      ctx.lineTo(px + CELL - 4, b + 2);
-    }
+    const a = px + 4 + (rand(0) % 8);
+    const b = py + 4 + (rand(1) % 8);
+    ctx.moveTo(a, b);
+    ctx.lineTo(a + 9, b + 7);
+    ctx.lineTo(a + 8, b + 16);
+    ctx.lineTo(px + CELL - 3, py + CELL - 4 - (rand(2) % 8));
+    ctx.moveTo(a + 9, b + 7);
+    ctx.lineTo(px + CELL - 4, b + 2);
     ctx.stroke();
   },
+  /** Ash specks and one glowing ember (Ash). */
   embers(ctx, { px, py, hash, rand, print }) {
     for (let i = 0; i < 6; i++)
       dot(ctx, px + 4 + ((hash >>> (i * 3)) % 24), py + 4 + ((hash >>> (i * 4 + 2)) % 24), 1.2);
     ctx.fillStyle = print ? "#000" : "#ff8a3d";
     dot(ctx, px + 8 + (rand(5) % 16), py + 8 + (rand(6) % 16), 1.6);
   },
+  /** Two oily arcs, one tinted (Oil). */
   sheen(ctx, { px, py, hash, print, ink }) {
     ctx.lineWidth = 1.3;
     for (let i = 0; i < 2; i++) {
-      const cx = px + 10 + ((hash >>> (i * 5)) % 12),
-        cy = py + 10 + ((hash >>> (i * 6)) % 12);
+      const cx = px + 10 + ((hash >>> (i * 5)) % 12);
+      const cy = py + 10 + ((hash >>> (i * 6)) % 12);
       ctx.strokeStyle = i && !print ? "#c58ad9" : ink;
       ctx.beginPath();
       ctx.arc(cx, cy, 6, 3.6, 5.8);
       ctx.stroke();
     }
   },
+  /** Broken rings around a sinking centre (Quicksand). */
   rings(ctx, { px, py, rand }) {
     ctx.lineWidth = 1.2;
-    {
-      const cx = px + CELL / 2 + (rand(0) % 6) - 3,
-        cy = py + CELL / 2 + (rand(1) % 6) - 3;
-      for (const r of [3, 7, 11]) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, 0.4, 5.6);
-        ctx.stroke();
-      }
+    const cx = px + CELL / 2 + (rand(0) % 6) - 3;
+    const cy = py + CELL / 2 + (rand(1) % 6) - 3;
+    for (const r of [3, 7, 11]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0.4, 5.6);
+      ctx.stroke();
     }
   },
+  /** Two zigzag vines with thorns (Thorns). */
   thorns(ctx, { px, py, hash }) {
     ctx.lineWidth = 1.3;
     ctx.beginPath();
@@ -360,14 +382,16 @@ const TERRAIN_PATTERNS = {
     }
     ctx.stroke();
   },
+  /** Four moss clumps (Moss). */
   clumps(ctx, { px, py, hash }) {
     for (let i = 0; i < 4; i++) {
-      const cx = px + 6 + ((hash >>> (i * 5)) % 20),
-        cy = py + 6 + ((hash >>> (i * 6 + 1)) % 20);
+      const cx = px + 6 + ((hash >>> (i * 5)) % 20);
+      const cy = py + 6 + ((hash >>> (i * 6 + 1)) % 20);
       dot(ctx, cx, cy, 2.6);
       dot(ctx, cx + 2.5, cy + 1, 2);
     }
   },
+  /** Six rounded cobblestones (Cobbles). */
   cobbles(ctx, { px, py }) {
     ctx.lineWidth = 1;
     [
@@ -383,6 +407,7 @@ const TERRAIN_PATTERNS = {
       ctx.stroke();
     });
   },
+  /** A grid of bars (Grate). */
   grate(ctx, { px, py }) {
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -394,7 +419,7 @@ const TERRAIN_PATTERNS = {
     }
     ctx.stroke();
   },
-  // Open air only appears in the palette (the map shows whatever is below it): a drop with an arrow.
+  /** Open air only appears in the palette (the map shows whatever is below it): a drop with an arrow. */
   air(ctx, { px, py }) {
     ctx.fillStyle = "rgba(0,0,0,.55)";
     ctx.fillRect(px + 3, py + 3, CELL - 6, CELL - 6);
@@ -408,27 +433,26 @@ const TERRAIN_PATTERNS = {
     ctx.lineTo(px + CELL / 2 + 5, py + CELL - 14);
     ctx.stroke();
   },
+  /** A rune circle with a triangle, turned by the square's hash (Arcane, Sacred). */
   rune(ctx, { px, py, hash }) {
-    {
-      const cx = px + CELL / 2,
-        cy = py + CELL / 2;
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 10, 0, 7);
-      ctx.stroke();
-      ctx.beginPath();
-      for (let i = 0; i < 3; i++) {
-        const a = -Math.PI / 2 + i * 2.094 + ((hash % 2) * Math.PI) / 3;
-        ctx.lineTo(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10);
-      }
-      ctx.closePath();
-      ctx.stroke();
-      dot(ctx, cx, cy, 1.6);
+    const cx = px + CELL / 2;
+    const cy = py + CELL / 2;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 10, 0, 7);
+    ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i < 3; i++) {
+      const a = -Math.PI / 2 + i * 2.094 + ((hash % 2) * Math.PI) / 3;
+      ctx.lineTo(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10);
     }
+    ctx.closePath();
+    ctx.stroke();
+    dot(ctx, cx, cy, 1.6);
   },
 };
 
-/** Rock, floor, water, lava, pit and rubble take their colours from the map style. */
+/** Decorations in the map style's colours, by terrain index (Rock and Floor have none). */
 const BUILT_IN_DECORATIONS = {
   [WATER](ctx, style, px, py, hash) {
     ctx.strokeStyle = style.wave;
@@ -493,7 +517,8 @@ export function drawTerrainCell(ctx, style, x, y, terrain) {
   ctx.fillStyle = ink;
   ctx.lineWidth = 1.4;
   ctx.lineCap = "round";
-  if (terrain > RUBBLE) TERRAIN_PATTERNS[info.pattern]?.(ctx, { px, py, hash, rand, print, ink });
+  const builtIn = BUILT_IN_DECORATIONS[terrain];
+  if (!builtIn) TERRAIN_PATTERNS[info.pattern]?.(ctx, { px, py, hash, rand, print, ink });
   ctx.lineCap = "butt";
-  if (terrain <= RUBBLE) BUILT_IN_DECORATIONS[terrain]?.(ctx, style, px, py, hash);
+  builtIn?.(ctx, style, px, py, hash);
 }

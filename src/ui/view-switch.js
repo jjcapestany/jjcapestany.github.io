@@ -4,7 +4,8 @@
  */
 import { editor } from "../app/state.js";
 import { byId, showToast } from "./dom.js";
-import { requestRedraw, updateStatus } from "./canvas-view.js";
+import { requestRedraw } from "./canvas-view.js";
+import { updateStatus } from "./status-bar.js";
 
 let viewer = null;
 let showing3d = false;

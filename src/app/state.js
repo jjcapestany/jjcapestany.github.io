@@ -4,7 +4,7 @@ import { FLOOR } from "../data/terrain.js";
 export const editor = {
   /** The map being edited (see src/map/model.js). */
   map: null,
-  /** Active tool id (see TOOLS in src/ui/toolbar.js). */
+  /** Active tool id (see TOOLS in src/ui/tools.js). */
   tool: "paint",
   /** Terrain index painted by the terrain tools. */
   terrain: FLOOR,

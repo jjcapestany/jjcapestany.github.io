@@ -1,6 +1,9 @@
 /** Size of one grid square in map pixels (1 square = 5 ft). */
 export const CELL = 32;
 
+/** Width of one grid square in feet. */
+export const FEET_PER_SQUARE = 5;
+
 /** Margin around the map in exported images, in map pixels. */
 export const EXPORT_PADDING = 16;
 

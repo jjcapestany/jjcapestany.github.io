@@ -26,6 +26,8 @@ JS_HELPERS = """
 window.T = {
   state: await import('./src/app/state.js'),
   levels: await import('./src/map/levels.js'),
+  view: await import('./src/map/level-view.js'),
+  carving: await import('./src/map/carving.js'),
   editing: await import('./src/map/editing.js'),
   events: await import('./src/app/events.js'),
   map: () => window.T.state.editor.map,
@@ -102,7 +104,7 @@ def main():
         drag(pg, (6, 6), (7, 6))
         col = ev(pg, "return T.column(6, 6)")
         check('height +5 ft: rock under a floor one level up (no level added)', col == [ROCK, FLOOR], col)
-        view = ev(pg, "const v = T.levels.levelView(T.map(), 0); return [v.elev[6*v.w+6], v.cells[6*v.w+6]]")
+        view = ev(pg, "const v = T.view.levelView(T.map(), 0); return [v.elev[6*v.w+6], v.cells[6*v.w+6]]")
         check('ground view shows the ledge raised by one level', view == [1, FLOOR], view)
         pg.click('#height-rise button[data-rise="-1"]'); pg.click('#height-mode button[data-mode="fill"]')
         pg.evaluate("document.activeElement.blur()")
@@ -116,7 +118,7 @@ def main():
         m = ev(pg, "const m = T.map(); return {base: m.base, level: m.level, label: T.levels.levelLabel(m)}")
         check('with a level added below, lowering works and heights keep their labels',
               m['base'] == 1 and m['level'] == 1 and m['label'] == 'Ground', m)
-        view = ev(pg, "const v = T.levels.levelView(T.map()); return [v.elev[9*v.w+10], v.elev[6*v.w+6], v.elev[7*v.w+9]]")
+        view = ev(pg, "const v = T.view.levelView(T.map()); return [v.elev[9*v.w+10], v.elev[6*v.w+6], v.elev[7*v.w+9]]")
         check('fill lowered the connected floor, not the ledge', view[0] == -1 and view[1] == 1, view)
         pg.click('#height-mode button[data-mode="paint"]')
         pg.click('#undo'); pg.click('#undo'); pg.wait_for_timeout(200)
@@ -127,7 +129,7 @@ def main():
         pg.keyboard.press('PageUp'); pg.wait_for_timeout(200)
         check('Page Up goes up a level', ev(pg, "return T.map().level") == 1 and 'Level +5 ft' in pg.inner_text('#status'),
               pg.inner_text('#status'))
-        view = ev(pg, "const v = T.levels.levelView(T.map()); return [v.cells[7*v.w+9], v.elev[7*v.w+9], v.cells[6*v.w+6], v.elev[6*v.w+6]]")
+        view = ev(pg, "const v = T.view.levelView(T.map()); return [v.cells[7*v.w+9], v.elev[7*v.w+9], v.cells[6*v.w+6], v.elev[6*v.w+6]]")
         check('from above, the room shows 5 ft down and the ledge level', view == [FLOOR, -1, FLOOR, 0], view)
         pg.keyboard.press('n'); pg.mouse.click(*canvas_point(pg, 9, 8)); pg.wait_for_timeout(200)
         where = ev(pg, "return [Object.keys(T.levels.layerOf(T.map(), 0).obj), Object.keys(T.map().obj)]")
@@ -192,7 +194,7 @@ def main():
                              level=1, ground=1, notes={'1': 'Hall'})
         pg.evaluate("t => localStorage.setItem('dmm.map', t)", text)
         pg.reload(); pg.wait_for_timeout(500); ev(pg, JS_HELPERS)
-        m = ev(pg, """const m = T.map(); const v = T.levels.levelView(m);
+        m = ev(pg, """const m = T.map(); const v = T.view.levelView(m);
           return {base: m.base, level: m.level, n: m.levels.length, dais: v.elev[3*v.w+8], pool: v.elev[3*v.w+2],
                   chest: m.levels[2].obj['8,3'], num: m.obj['4,4'], daisCol: T.column(8, 3), notes: m.notes}""")
         check('a map file opens on its level', m['base'] == 1 and m['level'] == 1 and m['n'] == 3
@@ -213,7 +215,7 @@ def main():
           const m = T.map(), L = T.levels, E = T.editing;
           L.ensureLevel(m, 2);
           E.paintCells(m, E.rectangleCells({x: 1, y: 2}, {x: 14, y: 9}), 1);
-          for (let y = 2; y <= 9; y++) for (let x = 9; x <= 14; x++) L.setSurfaceRise(m, x, y, 1);
+          for (let y = 2; y <= 9; y++) for (let x = 9; x <= 14; x++) T.carving.setSurfaceRise(m, x, y, 1);
           m.obj['8,5'] = {t: 'stairs', r: 0};
           m.obj['3,3'] = {t: 'pillar', r: 0};
           // A doorway in a wall between two rooms (x = 5 is wall except y = 7).
@@ -223,7 +225,7 @@ def main():
           L.layerOf(m, 1).cells[3 * 16 + 9] = 2;
           L.switchLevel(m, 1); E.paintCells(m, [[2, 8]], 35); L.switchLevel(m, 0);
           T.events.emit('map');
-          const v = L.levelView(m);
+          const v = T.view.levelView(m);
           return {stairs: v.elev[5*v.w+9], levels: m.levels.length}""")
         check('test map: a 5 ft ledge next to stairs', built['stairs'] == 1, built)
         pg.click('#toggle-3d'); pg.wait_for_timeout(2500)

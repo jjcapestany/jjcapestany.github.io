@@ -147,16 +147,17 @@ const OBJECT_PAINTERS = {
     ctx.stroke();
   },
   tree(ctx, { style, cx, cy, print }) {
-    const P = [];
+    // Seven leafy lobes around the crown (0.8976 rad is about a seventh of a turn), outlined in ink.
+    const lobes = [];
     for (let i = 0; i < 7; i++) {
-      const a = i * 0.8976;
-      P.push([cx + Math.cos(a) * 7.5, cy + Math.sin(a) * 7.5]);
+      const angle = i * 0.8976;
+      lobes.push([cx + Math.cos(angle) * 7.5, cy + Math.sin(angle) * 7.5]);
     }
     ctx.fillStyle = style.ink;
-    for (const [a, b] of P) dot(ctx, a, b, 6.7);
+    for (const [x, y] of lobes) dot(ctx, x, y, 6.7);
     dot(ctx, cx, cy, 9);
     ctx.fillStyle = print ? "#fff" : "#4f8a3a";
-    for (const [a, b] of P) dot(ctx, a, b, 5.2);
+    for (const [x, y] of lobes) dot(ctx, x, y, 5.2);
     dot(ctx, cx, cy, 8);
     ctx.fillStyle = print ? style.ink : "#2f5f22";
     dot(ctx, cx - 2, cy - 2, 2.4);

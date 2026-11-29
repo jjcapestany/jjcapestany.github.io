@@ -4,7 +4,7 @@ import { TEXT_LABEL } from "../data/objects.js";
 import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
 import { recordUndo } from "../app/history.js";
-import { cellKey } from "../map/model.js";
+import { cellKey } from "../map/squares.js";
 import { objectsAt } from "../map/editing.js";
 import { byId, createElement } from "./dom.js";
 

@@ -1,0 +1,112 @@
+/**
+ * What a level looks like from above: the 2D editor shows one level as a cutaway at room height.
+ * Floors on this level, lower floors seen through open air (sunken, drawn with cliff ticks), and
+ * ledges lower than the room height (raised). Anything taller is wall.
+ *
+ * levelView() returns that as a flat map in the old single-grid shape (cells, elev, obj), so the
+ * 2D renderer (src/render/) and object orientation (orientation.js) work on it unchanged.
+ */
+import { ROCK, AIR, FLOOR } from "../data/terrain.js";
+import { cellKey, inBounds } from "./squares.js";
+import { FEET_PER_LEVEL, cellAt, isFloorTerrain, layerOf, levelCount } from "./levels.js";
+
+/**
+ * The surface seen at (x, y) from level z, looking down from the room height:
+ *   { terrain, level, rise }  rise = surface level - z (negative: a drop; positive: a ledge)
+ * terrain is ROCK for walls. Open air over rock reads as plain floor (the top of the rock).
+ */
+export function surfaceAt(map, x, y, z) {
+  const here = cellAt(map, x, y, z);
+  if (isFloorTerrain(here)) return { terrain: here, level: z, rise: 0 };
+  if (here === AIR) return surfaceBelow(map, x, y, z);
+  if (!inBounds(map, x, y)) return { terrain: ROCK, level: z, rise: 0 };
+  return ledgeOn(map, x, y, z);
+}
+
+/** Looking down through open air at (x, y, z): the first floor, or the top of the rock. */
+function surfaceBelow(map, x, y, z) {
+  for (let k = 1; ; k++) {
+    const below = cellAt(map, x, y, z - k);
+    if (below === AIR) continue;
+    if (below === ROCK) return { terrain: FLOOR, level: z - k + 1, rise: 1 - k };
+    return { terrain: below, level: z - k, rise: -k };
+  }
+}
+
+/** Rock at (x, y, z): a ledge if a floor sits on it within the room height, else wall. */
+function ledgeOn(map, x, y, z) {
+  for (let k = 1; k < map.roomHeight && z + k < map.levels.length; k++) {
+    const above = cellAt(map, x, y, z + k);
+    if (above === ROCK) continue;
+    return { terrain: isFloorTerrain(above) ? above : FLOOR, level: z + k, rise: k };
+  }
+  return { terrain: ROCK, level: z, rise: 0 };
+}
+
+/** Whether (x, y) has something to stand on at the current level (a floor, or open air over rock). */
+export const hasFloorHere = (map, x, y) => {
+  const surface = surfaceAt(map, x, y, map.level);
+  return surface.terrain !== ROCK && surface.rise === 0;
+};
+
+/** Shows `surface` at square i of a flat view: its terrain, its rise, and the object on it. */
+function showSurface(map, flat, x, y, surface) {
+  const i = y * map.w + x;
+  flat.cells[i] = surface.terrain;
+  flat.elev[i] = surface.terrain === ROCK ? 0 : surface.rise;
+  const item = layerOf(map, surface.level).obj[cellKey(x, y)];
+  if (item) flat.obj[cellKey(x, y)] = item;
+}
+
+/**
+ * Level z drawn as a flat map in the old single-grid shape: cells = the terrain seen, elev = its
+ * rise in levels, obj = the objects on what is seen. The 2D renderer and object orientation work
+ * on this unchanged (elevStep 5: one level is one block).
+ */
+export function levelView(map, z = map.level) {
+  const n = map.w * map.h;
+  const flat = {
+    title: map.title,
+    w: map.w,
+    h: map.h,
+    style: map.style,
+    cells: new Array(n),
+    elev: new Array(n),
+    elevStep: FEET_PER_LEVEL,
+    obj: {},
+    notes: map.notes,
+    level: z,
+  };
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) showSurface(map, flat, x, y, surfaceAt(map, x, y, z));
+  }
+  return flat;
+}
+
+/** The highest floor in column (x, y) on any level, as a surface (or rock when there is none). */
+function topSurface(map, x, y, z) {
+  for (let k = levelCount(map) - 1; k >= 0; k--) {
+    const cell = cellAt(map, x, y, k);
+    if (isFloorTerrain(cell)) return { terrain: cell, level: k, rise: k - z };
+    if (cell === AIR && (k === 0 || cellAt(map, x, y, k - 1) === ROCK))
+      return { terrain: FLOOR, level: k, rise: k - z };
+  }
+  return { terrain: ROCK, level: z, rise: 0 };
+}
+
+/**
+ * Every level at once, seen from level z (for "Whole map" exports): each square shows what level
+ * z sees there (levelView), or where that is rock, the highest floor in the column on any level.
+ * Same flat shape as levelView; elev is still the rise from level z, so cliffs read as usual.
+ */
+export function wholeMapView(map, z = map.level) {
+  const flat = levelView(map, z);
+  for (let y = 0; y < map.h; y++) {
+    for (let x = 0; x < map.w; x++) {
+      if (flat.cells[y * map.w + x] !== ROCK) continue;
+      const surface = topSurface(map, x, y, z);
+      if (surface.terrain !== ROCK) showSurface(map, flat, x, y, surface);
+    }
+  }
+  return flat;
+}

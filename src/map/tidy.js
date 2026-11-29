@@ -1,6 +1,6 @@
 import { ROCK } from "../data/terrain.js";
-import { cellKey, terrainAt, isOpen } from "./model.js";
-import { paintSquare } from "./levels.js";
+import { cellKey, terrainAt, isOpen } from "./squares.js";
+import { paintSquare } from "./carving.js";
 import { NEIGHBOURS_4, connectedRegions } from "./grid.js";
 
 const MAX_PASSES = 4;

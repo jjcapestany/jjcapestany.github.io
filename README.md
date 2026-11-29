@@ -23,9 +23,10 @@ from disk won't load the modules). Pushing to `main` deploys to GitHub Pages.
 - `index.html`, `styles.css`, `src/main.js`: page, styles and entry point.
 - `src/map`, `src/render`, `src/autobuild`: map logic, canvas drawing and screenshot recognition (no DOM).
 - `src/app`, `src/ui`: editor state, undo, storage and the user interface.
-- `src/view3d`: the 3D view (three.js, vendored in `vendor/three`, loaded only when the 3D view opens).
+- `src/view3d`: the 3D view (three.js, vendored in `vendor/three`, loaded only when the 3D view opens):
+  `scene-builder.js` turns the levels into meshes, `viewer.js` shows and edits them.
 - `eval/`: reference screenshot, hand-made ground truth, and a Python version of the auto-build algorithm.
 - `tests/`: Playwright browser tests (`python tests/browser_test.py`, `features_test.py`, `download_test.py`,
-  `view3d_test.py`).
+  `templates_test.py`, `changelog_test.py`, `view3d_test.py`, `levels_test.py`).
 
 See `CLAUDE.md` for details, including the rules that keep saved maps loading.

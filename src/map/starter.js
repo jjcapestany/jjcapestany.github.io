@@ -1,7 +1,7 @@
 /** The map a first-time visitor starts with: one empty room in the middle of solid rock. */
 import { FLOOR } from "../data/terrain.js";
 import { createBlankMap } from "./model.js";
-import { paintSquare } from "./levels.js";
+import { paintSquare } from "./carving.js";
 import { writeMapFile } from "./map-file.js";
 
 const SIZE = { width: 40, height: 30 };

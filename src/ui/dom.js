@@ -2,6 +2,9 @@
 
 export const byId = (id) => document.getElementById(id);
 
+/** PointerEvent.button values. */
+export const MOUSE = { left: 0, middle: 1, right: 2 };
+
 /** Creates an element, assigns properties (textContent, className, onclick...) and appends children. */
 export function createElement(tag, props = {}, children = []) {
   const element = document.createElement(tag);

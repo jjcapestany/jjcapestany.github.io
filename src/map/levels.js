@@ -5,22 +5,18 @@
  *   other    open space whose floor is that terrain (the top of the block below, or a thin slab when
  *            there is nothing under it).
  * Below level 0 is solid ground. Above the top level is rock ("indoors": the ceiling) or open sky
- * ("outdoors"), set per map.
- *
- * The world starts as rock that you carve: painting a floor opens up `roomHeight` levels of space
- * above it (within the levels that exist), so rooms get ceilings and walls without drawing them;
- * erasing fills that space back in. Edits only change the level being edited (plus that headroom),
- * and levels are only ever added by the user (addLevel).
+ * ("outdoors"), set per map. Levels are only ever added by the user (addLevel).
  *
  * Storage: the level being edited lives in the map's top-level `cells`/`obj`, so the single-grid
  * editing code works on it unchanged; the other levels sit in `map.levels[i]` ({ cells, obj }) and
  * the current slot holds `{}`. `switchLevel` swaps them. Always go through layerOf()/cellAt().
  *
- * The 2D editor shows one level as a cutaway (levelView): floors on this level, lower floors seen
- * through open air (sunken, with cliff ticks), and ledges lower than the room height (raised).
+ * This module is the stack itself. Painting and the Height tool are in carving.js; how a level
+ * looks from above (the 2D map) is in level-view.js.
  */
-import { ROCK, AIR, FLOOR } from "../data/terrain.js";
+import { ROCK, AIR } from "../data/terrain.js";
 import { ROOM_NUMBER } from "../data/objects.js";
+import { cellKey, inBounds, parseCellKey } from "./squares.js";
 
 export const FEET_PER_LEVEL = 5;
 export const MAX_LEVELS = 16;
@@ -33,8 +29,6 @@ export const MAX_BLOCKS = 600000;
 
 export const levelCount = (map) => map.levels.length;
 export const isFloorTerrain = (terrain) => terrain !== ROCK && terrain !== AIR;
-const key = (x, y) => `${x},${y}`;
-const inside = (map, x, y) => x >= 0 && y >= 0 && x < map.w && y < map.h;
 
 /** A level's data ({ cells, obj }): the map itself for the current level, else the stored layer. */
 export const layerOf = (map, z) => (z === map.level ? map : map.levels[z]);
@@ -49,17 +43,17 @@ const aboveTop = (map) => (map.top === "outdoors" ? AIR : ROCK);
 
 /** The square at (x, y) on level z. Outside the map is rock; below level 0 is solid ground. */
 export function cellAt(map, x, y, z) {
-  if (!inside(map, x, y) || z < 0) return ROCK;
+  if (!inBounds(map, x, y) || z < 0) return ROCK;
   if (z >= map.levels.length) return aboveTop(map);
   return layerOf(map, z).cells[y * map.w + x];
 }
 
 /** Sets one square on a level (no carving). Rock squares can't hold objects. */
 export function setCell(map, x, y, z, terrain) {
-  if (!inside(map, x, y) || z < 0 || z >= map.levels.length) return;
+  if (!inBounds(map, x, y) || z < 0 || z >= map.levels.length) return;
   const layer = layerOf(map, z);
   layer.cells[y * map.w + x] = terrain;
-  if (terrain === ROCK) delete layer.obj[key(x, y)];
+  if (terrain === ROCK) delete layer.obj[cellKey(x, y)];
 }
 
 /** Height label of a level, e.g. "Ground", "+10 ft", "−5 ft". */
@@ -94,9 +88,15 @@ export function switchLevel(map, z) {
   return true;
 }
 
+/** Most levels a map of this size can have (MAX_LEVELS, fewer for big maps: see MAX_BLOCKS). */
+export const maxLevelsFor = (map) =>
+  Math.max(1, Math.min(MAX_LEVELS, Math.floor(MAX_BLOCKS / (map.w * map.h))));
+
 /**
  * Makes sure level z exists, adding levels of solid rock above or below as needed (the world is
- * rock you carve; the indoors/outdoors setting only covers what is beyond the top level). Adding below shifts every index up: returns how far, so callers can adjust.
+ * rock you carve; the indoors/outdoors setting only covers what is beyond the top level).
+ * Adding below shifts every index up: returns how far, so callers can adjust.
+ * Only addLevel calls this: levels are never created as a side effect of an edit.
  */
 export function ensureLevel(map, z) {
   if (z >= map.levels.length) {
@@ -112,9 +112,6 @@ export function ensureLevel(map, z) {
   map.base += add;
   return add;
 }
-
-export const maxLevelsFor = (map) =>
-  Math.max(1, Math.min(MAX_LEVELS, Math.floor(MAX_BLOCKS / (map.w * map.h))));
 
 /** Adds a level on top of the stack (or under the bottom) and switches to it. */
 export function addLevel(map, below = false) {
@@ -149,193 +146,15 @@ export function resizeStoredLevels(map, oldWidth, oldHeight) {
     for (let y = 0; y < Math.min(h, oldHeight); y++) {
       for (let x = 0; x < Math.min(w, oldWidth); x++) next.cells[y * w + x] = layer.cells[y * oldWidth + x];
     }
-    for (const k in layer.obj) {
-      const [x, y] = k.split(",").map(Number);
-      if (x < w && y < h) next.obj[k] = layer.obj[k];
+    for (const key in layer.obj) {
+      const { x, y } = parseCellKey(key);
+      if (x < w && y < h) next.obj[key] = layer.obj[key];
     }
     return next;
   });
 }
 
-/* ---------- carving ---------- */
-
-/**
- * Opens up the room height above a floor at (x, y, z): rock becomes open air, up to any floor above
- * or the top level (it never adds levels).
- */
-export function carveAbove(map, x, y, z) {
-  for (let k = 1; k < map.roomHeight && z + k < map.levels.length; k++) {
-    const above = cellAt(map, x, y, z + k);
-    if (isFloorTerrain(above)) return;
-    if (above === ROCK) setCell(map, x, y, z + k, AIR);
-  }
-}
-
-/** Fills the open air above (x, y, z) back with rock, up to the room height or the first floor. */
-export function refillAbove(map, x, y, z) {
-  for (let k = 1; k < map.roomHeight && z + k < map.levels.length; k++) {
-    if (cellAt(map, x, y, z + k) !== AIR) return;
-    setCell(map, x, y, z + k, ROCK);
-  }
-}
-
-/* ---------- what a level looks like from above ---------- */
-
-/**
- * The surface seen at (x, y) from level z, looking down from the room height:
- *   { terrain, level, rise }  rise = surface level - z (negative: a drop; positive: a ledge)
- * terrain is ROCK for walls. Open air over rock reads as plain floor (the top of the rock).
- */
-export function surfaceAt(map, x, y, z) {
-  const here = cellAt(map, x, y, z);
-  if (isFloorTerrain(here)) return { terrain: here, level: z, rise: 0 };
-  if (here === AIR) {
-    for (let k = 1; ; k++) {
-      const below = cellAt(map, x, y, z - k);
-      if (below === AIR) continue;
-      if (below === ROCK) return { terrain: FLOOR, level: z - k + 1, rise: 1 - k };
-      return { terrain: below, level: z - k, rise: -k };
-    }
-  }
-  if (!inside(map, x, y)) return { terrain: ROCK, level: z, rise: 0 };
-  // Rock: a ledge if a floor sits on it within the room height.
-  for (let k = 1; k < map.roomHeight && z + k < map.levels.length; k++) {
-    const above = cellAt(map, x, y, z + k);
-    if (above === ROCK) continue;
-    return { terrain: isFloorTerrain(above) ? above : FLOOR, level: z + k, rise: k };
-  }
-  return { terrain: ROCK, level: z, rise: 0 };
-}
-
-/** The level whose objects show at (x, y) when viewing level z: the surface's, or z on rock. */
-export const objectLevelAt = (map, x, y, z) => surfaceAt(map, x, y, z).level;
-
-/**
- * Level z drawn as a flat map in the old single-grid shape: cells = the terrain seen, elev = its
- * rise in levels, obj = the objects on what is seen. The 2D renderer and object orientation work
- * on this unchanged (elevStep 5: one level is one block).
- */
-export function levelView(map, z = map.level) {
-  const n = map.w * map.h;
-  const cells = new Array(n);
-  const elev = new Array(n);
-  const obj = {};
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
-      const i = y * map.w + x;
-      const surface = surfaceAt(map, x, y, z);
-      cells[i] = surface.terrain;
-      elev[i] = surface.terrain === ROCK ? 0 : surface.rise;
-      const item = layerOf(map, surface.level).obj[key(x, y)];
-      if (item) obj[key(x, y)] = item;
-    }
-  }
-  return {
-    title: map.title,
-    w: map.w,
-    h: map.h,
-    style: map.style,
-    cells,
-    elev,
-    elevStep: FEET_PER_LEVEL,
-    obj,
-    notes: map.notes,
-    level: z,
-  };
-}
-
-/** The highest floor in column (x, y) on any level, as a surface (or rock when there is none). */
-function topSurface(map, x, y, z) {
-  for (let k = levelCount(map) - 1; k >= 0; k--) {
-    const cell = cellAt(map, x, y, k);
-    if (isFloorTerrain(cell)) return { terrain: cell, level: k, rise: k - z };
-    if (cell === AIR && (k === 0 || cellAt(map, x, y, k - 1) === ROCK))
-      return { terrain: FLOOR, level: k, rise: k - z };
-  }
-  return { terrain: ROCK, level: z, rise: 0 };
-}
-
-/**
- * Every level at once, seen from level z (for "Whole map" exports): each square shows what level
- * z sees there (levelView), or where that is rock, the highest floor in the column on any level.
- * Same flat shape as levelView; elev is still the rise from level z, so cliffs read as usual.
- */
-export function wholeMapView(map, z = map.level) {
-  const flat = levelView(map, z);
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
-      const i = y * map.w + x;
-      if (flat.cells[i] !== ROCK) continue;
-      const surface = topSurface(map, x, y, z);
-      if (surface.terrain === ROCK) continue;
-      flat.cells[i] = surface.terrain;
-      flat.elev[i] = surface.rise;
-      const item = layerOf(map, surface.level).obj[key(x, y)];
-      if (item) flat.obj[key(x, y)] = item;
-    }
-  }
-  return flat;
-}
-
-/* ---------- editing the current level ---------- */
-
-/**
- * Paints one square of the current level, Minecraft style. Only this level changes (plus the
- * headroom carved above a new room square, or refilled above an erased one):
- *  - a floor terrain on rock digs the square out; on open air it makes a floor here (a bridge or
- *    a filled-in drop); on a floor it repaints it,
- *  - rock fills the square,
- *  - open air removes this level's floor (or opens the rock), dropping to whatever is below.
- */
-export function paintSquare(map, x, y, terrain) {
-  if (!inside(map, x, y)) return;
-  const z = map.level;
-  const here = cellAt(map, x, y, z);
-  if (here === terrain) return;
-  if (terrain === ROCK) {
-    setCell(map, x, y, z, ROCK);
-    refillAbove(map, x, y, z);
-    return;
-  }
-  if (terrain === AIR) delete layerOf(map, z).obj[key(x, y)];
-  setCell(map, x, y, z, terrain);
-  if (here === ROCK) carveAbove(map, x, y, z);
-}
-
-/** Whether (x, y) has something to stand on at the current level (a floor, or open air over rock). */
-export const hasFloorHere = (map, x, y) => {
-  const surface = surfaceAt(map, x, y, map.level);
-  return surface.terrain !== ROCK && surface.rise === 0;
-};
-
-/**
- * Height tool: moves the floor seen at (x, y) to `rise` levels above (or below) the current level,
- * keeping its terrain and object. Either the floor or where it goes must be on the current level.
- * Raising fills the space under it with rock; lowering opens the levels above it. Walls are left
- * alone, and it never adds levels. Returns "moved", "same" or "no-level" (the target doesn't exist).
- */
-export function setSurfaceRise(map, x, y, rise) {
-  if (!inside(map, x, y)) return "same";
-  const z = map.level;
-  const surface = surfaceAt(map, x, y, z);
-  if (surface.terrain === ROCK || surface.rise === rise) return "same";
-  if (surface.rise !== 0 && rise !== 0) return "same";
-  const from = surface.level;
-  const target = z + rise;
-  if (target < 0 || target >= map.levels.length) return "no-level";
-  const terrain = surface.terrain;
-  const item = layerOf(map, from).obj[key(x, y)];
-  delete layerOf(map, from).obj[key(x, y)];
-  // Solid from the lower of the old floor and the new one, up to just under the new floor.
-  for (let level = Math.min(from, target); level < target; level++) setCell(map, x, y, level, ROCK);
-  setCell(map, x, y, target, terrain);
-  for (let level = target + 1; level <= Math.max(z, from); level++) setCell(map, x, y, level, AIR);
-  carveAbove(map, x, y, target);
-  if (item) layerOf(map, target).obj[key(x, y)] = item;
-  return "moved";
-}
-
-/* ---------- rooms across levels ---------- */
+/* ---------- counting across levels ---------- */
 
 /** Room numbers placed on any level, sorted (rooms are numbered across the whole dungeon). */
 export function roomNumbers(map) {
@@ -346,12 +165,12 @@ export function roomNumbers(map) {
   return [...numbers].sort((a, b) => a - b);
 }
 
-/** Open squares on a level that have a floor (for the level list). */
-/** Squares of level z that are not rock: floors and open air. */
+/** Squares of level z that are not rock: floors and open air (for the level list). */
 export function openSquares(map, z) {
   return layerOf(map, z).cells.reduce((n, terrain) => n + (terrain !== ROCK), 0);
 }
 
+/** Squares of level z with a floor of their own (not rock, not open air). */
 export function floorSquares(map, z) {
   return layerOf(map, z).cells.reduce((n, terrain) => n + isFloorTerrain(terrain), 0);
 }

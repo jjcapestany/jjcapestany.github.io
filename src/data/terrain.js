@@ -3,7 +3,8 @@
  * never reorder or remove entries, only append. Hidden entries stay so their indexes stay taken (readMapFile turns them into water).
  *
  * name     label in the palette
- * pattern  how drawTerrainCell decorates the square (indexes 0-5 have built-in drawing that follows the map style)
+ * pattern  how drawTerrainCell decorates the square (Water, Lava, Pit and Rubble have none: they are
+ *          drawn in the map style's colours, see src/render/terrain.js)
  * fill     background colour as [normal, print]; omitted = the map style's floor colour
  * marks    pattern colour as [normal, print]; omitted = the map style's ink colour
  * note     D&D rules suggestion shown in the status bar
@@ -20,22 +21,18 @@ export const TERRAINS = [
   },
   {
     name: "Water",
-    pattern: "waves",
     note: "Water: swim or wade, difficult terrain",
   },
   {
     name: "Lava",
-    pattern: "lava",
     note: "Lava: fire damage on entry",
   },
   {
     name: "Pit",
-    pattern: "pit",
     note: "Pit or chasm: falling damage",
   },
   {
     name: "Rubble",
-    pattern: "rubble",
     note: "Rubble: difficult terrain",
   },
   {
@@ -281,6 +278,9 @@ export const TERRAIN_GROUPS = [
   ["Hazards", ["Quicksand", "Slime", "Oil", "Blood", "Bones", "Web"]],
   ["Magic", ["Arcane", "Sacred", "Crystal", "Void"]],
 ];
+
+/** The index of the terrain called `name` (-1 if there is none). */
+export const terrainIndex = (name) => TERRAINS.findIndex((info) => info.name === name);
 
 export const ROCK = 0;
 export const FLOOR = 1;

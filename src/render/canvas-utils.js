@@ -18,5 +18,18 @@ export function star(ctx, cx, cy, radius, points) {
   ctx.closePath();
 }
 
+/**
+ * Strokes diagonal hatching (rising to the right) across a width x height area from the origin,
+ * one line every `spacing` pixels, as on old printed dungeon maps. Set the stroke style first.
+ */
+export function strokeHatching(ctx, width, height, spacing) {
+  ctx.beginPath();
+  for (let k = -height; k < width; k += spacing) {
+    ctx.moveTo(k, height);
+    ctx.lineTo(k + height, 0);
+  }
+  ctx.stroke();
+}
+
 /** Stable pseudo-random hash of a square, so each square's decoration looks varied but never changes. */
 export const cellHash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;

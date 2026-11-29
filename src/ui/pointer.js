@@ -9,47 +9,29 @@
  *   { type: "shape", from, to }      room and corridor previews
  *   { type: "idle" }                 a finger lifted mid-pinch; ignore until all are up
  */
-import { ROCK } from "../data/terrain.js";
-import { editor, view, reference, ZOOM_LIMITS } from "../app/state.js";
+import { editor, view, reference } from "../app/state.js";
 import { emit } from "../app/events.js";
 import { recordUndo } from "../app/history.js";
-import { cellKey, inBounds } from "../map/model.js";
-import { clamp, lineCells } from "../map/grid.js";
-import {
-  paintBrush,
-  paintCells,
-  paintHeight,
-  fillHeight,
-  floodFill,
-  stampObject,
-  toggleRoomNumber,
-  objectsAt,
-} from "../map/editing.js";
-import { showToast } from "./dom.js";
-import {
-  canvas,
-  cellAtPoint,
-  invalidateSquares,
-  requestRedraw,
-  updateStatus,
-  zoomAt,
-  zoomBy,
-} from "./canvas-view.js";
+import { inBounds } from "../map/squares.js";
+import { lineCells } from "../map/grid.js";
+import { paintCells } from "../map/editing.js";
+import { MOUSE, showToast } from "./dom.js";
+import { canvas, cellAtPoint, clampZoom, requestRedraw, zoomAt, zoomBy } from "./canvas-view.js";
+import { invalidateSquares } from "./map-image.js";
+import { updateStatus } from "./status-bar.js";
 import { setTool, setBrush, setSpaceHeld, shapeCells, toolForShortcut } from "./tools.js";
+import { brushStrokeFor, clickActionFor, isShapeTool, removeObjectAt } from "./tool-actions.js";
 import { isDialogOpen, closeDialog, showLabelDialog } from "./dialogs.js";
 import { finishAutoBuild, isPickingColour, pickFloorColour } from "./autobuild-panel.js";
 import { saveScreenshotPlacement } from "./screenshot.js";
 import { undoEdit, redoEdit } from "./map-controls.js";
 import { stepLevel } from "./levels-panel.js";
 
-const MOUSE = { left: 0, middle: 1, right: 2 };
 const WHEEL_ZOOM_SPEED = 0.0015;
 const KEY_ZOOM_STEP = 1.2;
 
 /** Active pointers by id: [x, y] in canvas CSS pixels. */
 const pointers = new Map();
-
-const paintTerrain = () => (editor.tool === "erase" ? ROCK : editor.terrain);
 
 function startPinch() {
   const [a, b] = [...pointers.values()];
@@ -62,48 +44,6 @@ function startPinch() {
   };
   requestRedraw();
 }
-
-/** Removes the object on a square (right-click), with undo. Also used by the 3D view. */
-export function removeObjectAt(at) {
-  const key = cellKey(at.x, at.y);
-  const obj = objectsAt(editor.map, at);
-  if (!obj[key]) return;
-  recordUndo();
-  delete obj[key];
-  emit("map");
-}
-
-/** The edit a brush stroke makes at each square it passes, or null if the tool isn't a brush. */
-export function brushStrokeFor(tool) {
-  if (tool === "paint" || tool === "erase") {
-    const terrain = paintTerrain();
-    return (at) => paintBrush(editor.map, at, editor.brush, terrain);
-  }
-  if (tool === "elev" && editor.heightMode === "paint") {
-    const rise = editor.heightRise;
-    // Rises are relative to the current level, so passing over a square twice changes nothing.
-    return (at) => paintHeight(editor.map, at, editor.brush, rise) || warnNoLevel(rise);
-  }
-  return null;
-}
-
-/** The Height tool never adds levels: say so when it needed one. */
-function warnNoLevel(rise) {
-  showToast(
-    rise < 0 ? "No level below this one. Add one below first." : "No level above. Add one on top first.",
-  );
-}
-
-/** Single-click tools that change the map immediately. */
-const CLICK_ACTIONS = {
-  elev: (at) => fillHeight(editor.map, at, editor.heightRise) || warnNoLevel(editor.heightRise),
-  fill: (at) => floodFill(editor.map, at, editor.terrain),
-  stamp: (at) => stampObject(editor.map, at, editor.stamp),
-  num: (at) => toggleRoomNumber(editor.map, at),
-};
-
-/** The single-click edit for a tool, or undefined. */
-export const clickActionFor = (tool) => CLICK_ACTIONS[tool];
 
 function onPointerDown(event) {
   canvas.setPointerCapture(event.pointerId);
@@ -150,12 +90,12 @@ function onPointerDown(event) {
     requestRedraw();
     return;
   }
-  if (tool === "rect" || tool === "line") {
+  if (isShapeTool(tool)) {
     editor.drag = { type: "shape", from: at, to: at };
     requestRedraw();
     return;
   }
-  CLICK_ACTIONS[tool]?.(at);
+  clickActionFor(tool)?.(at);
   emit("map");
 }
 
@@ -174,7 +114,7 @@ function onPointerMove(event) {
       const centreX = (a[0] + b[0]) / 2;
       const centreY = (a[1] + b[1]) / 2;
       const start = drag.startView;
-      const zoom = clamp((start.z * distance) / drag.distance, ZOOM_LIMITS.min, ZOOM_LIMITS.max);
+      const zoom = clampZoom((start.z * distance) / drag.distance);
       view.z = zoom;
       view.x = centreX - ((drag.centreX - start.x) * zoom) / start.z;
       view.y = centreY - ((drag.centreY - start.y) * zoom) / start.z;

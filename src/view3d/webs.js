@@ -6,29 +6,25 @@
  * neighbouring web squares. All sheets share one atlas of four web drawings and merge into one mesh.
  */
 import * as THREE from "three";
+import { seededRandom } from "./seeded-random.js";
 
+/** Size of one web drawing in the atlas, in pixels. */
 const TILE = 512;
-let webTexture = null;
+/** Webs fill the space above their floor up to the ceiling, but at most this high (10 ft). */
+const MAX_HEIGHT = 2;
 let webMaterial = null;
 
-/** A small seeded random generator (same idea as scene-builder's, kept local). */
-function seeded(x, y) {
-  let s = (x * 83492791) ^ (y * 2971215073) ^ 0x2c1b3c6d;
-  return () => {
-    s = Math.imul(s ^ (s >>> 15), 2246822507);
-    s = Math.imul(s ^ (s >>> 13), 3266489909);
-    return ((s ^= s >>> 16) >>> 0) / 4294967296;
-  };
-}
+/** Seeded random numbers for a square (or the atlas), so webs stay put between rebuilds. */
+const webRandom = (x, y) => seededRandom((x * 83492791) ^ (y * 2971215073) ^ 0x2c1b3c6d);
 
 /** One orb web drawn into a TILE-sized square at (ox, oy): spokes from a hub, a sagging spiral. */
-function drawWeb(ctx, ox, oy, random) {
-  const cx = ox + TILE * (0.38 + random() * 0.24);
-  const cy = oy + TILE * (0.38 + random() * 0.24);
-  const spokes = 10 + Math.floor(random() * 4);
+function drawWeb(ctx, ox, oy, next) {
+  const cx = ox + TILE * (0.38 + next() * 0.24);
+  const cy = oy + TILE * (0.38 + next() * 0.24);
+  const spokes = 10 + Math.floor(next() * 4);
   const ends = [];
   for (let i = 0; i < spokes; i++) {
-    const a = ((i + random() * 0.5) / spokes) * Math.PI * 2;
+    const a = ((i + next() * 0.5) / spokes) * Math.PI * 2;
     const dx = Math.cos(a);
     const dy = Math.sin(a);
     // Run the spoke out to the tile's edge, where the sheet is anchored.
@@ -49,7 +45,7 @@ function drawWeb(ctx, ox, oy, random) {
   ctx.stroke();
   // The spiral: rings joining the spokes, sagging towards the hub between them.
   ctx.lineWidth = 2.2;
-  const rings = 9 + Math.floor(random() * 4);
+  const rings = 9 + Math.floor(next() * 4);
   for (let r = 1; r <= rings; r++) {
     const t = (r / (rings + 1)) ** 0.9;
     ctx.beginPath();
@@ -67,7 +63,7 @@ function drawWeb(ctx, ox, oy, random) {
       const mx = (cx + pdx * pd + x) / 2;
       const my = (cy + pdy * pd + y) / 2;
       // Skip a few segments so the web looks old and torn.
-      if (random() < 0.12) ctx.moveTo(x, y);
+      if (next() < 0.12) ctx.moveTo(x, y);
       else ctx.quadraticCurveTo(mx + (cx - mx) * 0.12, my + (cy - my) * 0.12, x, y);
     }
     ctx.stroke();
@@ -76,23 +72,23 @@ function drawWeb(ctx, ox, oy, random) {
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   for (let i = 0; i < 4; i++) {
-    const x0 = ox + random() * TILE;
-    const y0 = oy + (random() < 0.5 ? 2 : TILE - 2);
+    const x0 = ox + next() * TILE;
+    const y0 = oy + (next() < 0.5 ? 2 : TILE - 2);
     ctx.moveTo(x0, y0);
-    ctx.quadraticCurveTo(cx, cy + TILE * 0.1, ox + random() * TILE, oy + random() * TILE);
+    ctx.quadraticCurveTo(cx, cy + TILE * 0.1, ox + next() * TILE, oy + next() * TILE);
   }
   ctx.stroke();
 }
 
 /** The shared web material: a 2x2 atlas of webs, alpha-blended and seen from both sides. */
-export function webMaterialFor() {
+function sharedWebMaterial() {
   if (webMaterial) return webMaterial;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = TILE * 2;
   const ctx = canvas.getContext("2d");
-  const random = seeded(7, 11);
-  for (let i = 0; i < 4; i++) drawWeb(ctx, (i % 2) * TILE, Math.floor(i / 2) * TILE, random);
-  webTexture = new THREE.CanvasTexture(canvas);
+  const next = webRandom(7, 11);
+  for (let i = 0; i < 4; i++) drawWeb(ctx, (i % 2) * TILE, Math.floor(i / 2) * TILE, next);
+  const webTexture = new THREE.CanvasTexture(canvas);
   webTexture.colorSpace = THREE.SRGBColorSpace;
   webTexture.anisotropy = 4;
   webMaterial = new THREE.MeshStandardMaterial({
@@ -115,7 +111,7 @@ export function webMaterialFor() {
  * open space is above it). `solid(x, y, z)` says whether a neighbour is rock, `isWeb(x, y, z)`
  * whether it is another web square. Returns a mesh (or null) whose geometry the caller disposes.
  */
-export function buildWebs(spots, solid, isWeb) {
+function buildWebs(spots, solid, isWeb) {
   const positions = [];
   const normals = [];
   const uvs = [];
@@ -147,18 +143,18 @@ export function buildWebs(spots, solid, isWeb) {
 
   for (const { x, y, z, surface, height } of spots) {
     if (height < 0.2) continue;
-    const random = seeded(x + z * 131, y);
-    const tile = () => Math.floor(random() * 4);
+    const next = webRandom(x + z * 131, y);
+    const tile = () => Math.floor(next() * 4);
     const lo = surface + 0.01;
     const hi = surface + height;
     // Diagonal curtains across the square.
-    const both = random() < 0.5;
-    const first = random() < 0.5;
+    const both = next() < 0.5;
+    const first = next() < 0.5;
     if (both || first) sheet([x, lo, y], [x + 1, lo, y + 1], [x + 1, hi, y + 1], [x, hi, y], tile());
     if (both || !first) sheet([x + 1, lo, y], [x, lo, y + 1], [x, hi, y + 1], [x + 1, hi, y], tile());
     // A canopy strung under the ceiling.
-    if (random() < 0.55) {
-      const top = () => hi - 0.04 - random() * 0.18;
+    if (next() < 0.55) {
+      const top = () => hi - 0.04 - next() * 0.18;
       sheet([x, top(), y], [x + 1, top(), y], [x + 1, top(), y + 1], [x, top(), y + 1], tile());
     }
     // Corner webs: from the top of a wall beside the square down to the floor inside it.
@@ -168,8 +164,8 @@ export function buildWebs(spots, solid, isWeb) {
       [0, 1],
       [0, -1],
     ]) {
-      if (!solid(x + dx, y + dy, z) || random() > 0.7) continue;
-      const reach = 0.45 + random() * 0.4;
+      if (!solid(x + dx, y + dy, z) || next() > 0.7) continue;
+      const reach = 0.45 + next() * 0.4;
       const wallTop = hi - 0.02;
       if (dx) {
         const ex = dx > 0 ? x + 1 : x;
@@ -182,9 +178,9 @@ export function buildWebs(spots, solid, isWeb) {
       }
     }
     // Sheets across the edge to the next web square, so a patch reads as one webbed space.
-    if (isWeb(x + 1, y, z) && random() < 0.35)
+    if (isWeb(x + 1, y, z) && next() < 0.35)
       sheet([x + 1, lo, y], [x + 1, lo, y + 1], [x + 1, hi, y + 1], [x + 1, hi, y], tile());
-    if (isWeb(x, y + 1, z) && random() < 0.35)
+    if (isWeb(x, y + 1, z) && next() < 0.35)
       sheet([x, lo, y + 1], [x + 1, lo, y + 1], [x + 1, hi, y + 1], [x, hi, y + 1], tile());
   }
   if (!positions.length) return null;
@@ -192,9 +188,23 @@ export function buildWebs(spots, solid, isWeb) {
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  const mesh = new THREE.Mesh(geometry, webMaterialFor());
+  const mesh = new THREE.Mesh(geometry, sharedWebMaterial());
   // Webs never block clicks: editing picks the floor behind them.
   mesh.userData.noPick = true;
   mesh.renderOrder = 2;
   return mesh;
+}
+
+/** Adds cobwebs over every shown Web square of the world (terrain recipe `webs`) to `group`. */
+export function addWebs(world, group, owned) {
+  const spots = [];
+  for (const floor of world.floors) {
+    if (!floor.recipe.webs || !world.isPlainShown(floor)) continue;
+    const top = floor.z + Math.min(world.headroom(floor.x, floor.y, floor.z), MAX_HEIGHT);
+    spots.push({ ...floor, height: top - floor.surface - 0.02 });
+  }
+  const webs = buildWebs(spots, world.solidShown, (x, y, z) => world.floorAt(x, y, z)?.recipe.webs);
+  if (!webs) return;
+  group.add(webs);
+  owned.push(webs.geometry);
 }

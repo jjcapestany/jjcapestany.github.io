@@ -6,11 +6,11 @@
  *    (longer ticks for bigger drops),
  *  - stairs and ramps remove the cliff line across their walking direction, marking a way up.
  * Heights are not written on the map; the editor's status bar shows them. The map drawn is a flat
- * view of one level (see levelView in src/map/levels.js), where elev is the rise in 5 ft levels.
+ * view of one level (see levelView in src/map/level-view.js), where elev is the rise in 5 ft levels.
  */
 import { CELL } from "../constants.js";
 import { CLIMBING_OBJECTS } from "../data/objects.js";
-import { cellKey, parseCellKey, inBounds, isOpen, elevationAt } from "../map/model.js";
+import { cellKey, parseCellKey, inBounds, isOpen, elevationAt } from "../map/squares.js";
 import { walkAxis } from "../map/orientation.js";
 
 /** Darkness over every floor that is not on the current level. */

@@ -8,7 +8,7 @@
  * Painters draw objects in one base orientation; drawing rotates them by the pose from objectPose().
  */
 import { AUTO_ORIENTED_OBJECTS, CLIMBING_OBJECTS } from "../data/objects.js";
-import { isOpen, elevationAt } from "./model.js";
+import { isOpen, elevationAt } from "./squares.js";
 
 export const QUARTER_TURNS = 4;
 

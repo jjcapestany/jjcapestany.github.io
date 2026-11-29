@@ -73,7 +73,7 @@ with serve() as url, sync_playwright() as p:
         for k in (.5, 1): pg.mouse.move(at(*a)[0] + (at(*c)[0] - at(*a)[0]) * k, at(*a)[1] + (at(*c)[1] - at(*a)[1]) * k)
         pg.mouse.up()
     def rises():
-        v = pg.evaluate("Promise.all([import('./src/app/state.js'), import('./src/map/levels.js')])"
+        v = pg.evaluate("Promise.all([import('./src/app/state.js'), import('./src/map/level-view.js')])"
                         ".then(([s, l]) => { const v = l.levelView(s.editor.map); return {w: v.w, h: v.h, elev: v.elev} })")
         return np.array(v['elev']).reshape(v['h'], v['w'])
     # Lowering needs a level below (levels are only added by hand).

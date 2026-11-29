@@ -55,7 +55,7 @@ a dot until this browser has opened its notes.
   is the same file text.
 - A map cell stores an index into `TERRAINS` (`src/data/terrain.js`): never reorder or remove entries, only append.
   Rapids (24) is `hidden`: not in the palette, `readMapFile` turns it into Water.
-  3D materials (`src/view3d/materials.js` RECIPES) are keyed by terrain *name*: renaming a terrain means renaming its recipe.
+  3D recipes (`src/view3d/terrain-recipes.js` RECIPES) are keyed by terrain *name*: renaming a terrain means renaming its recipe.
 - Palette sections are display-only lists, free to regroup: `TERRAIN_GROUPS` (`src/data/terrain.js`, by terrain name;
   an unlisted terrain shows under "Other") and `MAP_STYLE_GROUPS` (`src/data/map-styles.js`, by style key).
 - Every map style (`src/data/map-styles.js`) has a 3D look in
@@ -68,7 +68,7 @@ a dot until this browser has opened its notes.
   file format; `serializeMap` copies it for undo only. Save, Open and autosave go through `writeMapFile` /
   `readMapFile`, which treats loaded JSON as untrusted and validates everything.
 
-## Levels (`src/map/levels.js`, `src/ui/levels-panel.js`) — this replaced the old per-square elevation
+## Levels (`src/map/levels.js`, `level-view.js`, `carving.js`, `src/ui/levels-panel.js`) — this replaced the old per-square elevation
 - Minecraft-style: the map is a stack of 5 ft levels (max 16, and w·h·levels ≤ 600k). Every square of every level
   is ROCK (solid block), AIR (Open air, terrain 38: no floor, drops to the level below) or a floor terrain. Below
   level 0 is solid; above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). New levels are rock.
@@ -93,7 +93,7 @@ a dot until this browser has opened its notes.
 - Objects, room numbers and labels go on the current level only (`objectsAt` = `map.obj`); stamping an object
   where this level has no floor (rock, or a drop) makes a floor there first.
 - Room numbers count across all levels; switching levels is not an undo step (snapshots include `level`).
-- Page Up/Down switch levels. Export PNG (`src/ui/files.js`): when floors sit on more than one level it asks
+- Page Up/Down switch levels. Export PNG (`src/ui/export-png.js`): when floors sit on more than one level it asks
   **Whole map** (`wholeMapView`: the current level's view, and where that is rock, the highest floor in the column
   on any level) or **Only this level** (the editor's `levelView`, neighbouring levels darkened), named "Title - level +10 ft.png" /
   "... only.png". Whole-map exports are not darkened (`renderMap(..., { shade: false })`).
@@ -120,29 +120,38 @@ a dot until this browser has opened its notes.
 ## Code layout
 - `index.html` markup only; `styles.css`; `src/main.js` entry point wiring modules through events.
 - `src/data/` tables: terrains, map styles, objects, terrain-to-style hints.
-- `src/map/` pure map logic (no DOM): `model.js` (create/undo copies/resize), `map-file.js` (the saved
-  file format), `levels.js` (levels, carving, level view, Height tool), `editing.js` (brush, shapes, fill, objects, room numbers),
-  `tidy.js`, `grid.js` (regions, growth, lines), `starter.js` (first-visit
-  map: one empty 10×8 room on 40×30; New doesn't ask about it while untouched).
+- `src/map/` pure map logic (no DOM): `squares.js` (square keys, bounds, terrain/height of one flat grid),
+  `model.js` (create/undo copies/resize), `map-file.js` (the saved file format), `levels.js` (the level stack:
+  `cellAt`, switch/add/remove, counts), `level-view.js` (what a level looks like from above: `surfaceAt`,
+  `levelView`, `wholeMapView`), `carving.js` (`paintSquare`, headroom, the Height tool's `setSurfaceRise`),
+  `editing.js` (brush, shapes, fill, objects, room numbers), `orientation.js`, `tidy.js`, `grid.js` (regions,
+  growth, lines), `starter.js` (first-visit map: one empty 10×8 room on 40×30; New doesn't ask about it while untouched).
+  Dependencies only point down that list's layers: squares ← levels ← level-view ← carving ← editing.
 - `src/render/` canvas drawing: `terrain.js` (one painter per pattern), `objects.js` (one painter per object),
-  `map-renderer.js` (layers: rock, hatch, terrain, floor grid, walls, objects, labels).
-- `src/autobuild/` screenshot → map, no UI: `image-sampling.js`, `classify.js`, `style-picker.js`.
+  `elevation.js` (shading, cliffs, level outline), `map-renderer.js` (layers: rock, hatch, terrain, floor grid,
+  walls, objects, labels), `canvas-utils.js`.
+- `src/autobuild/` screenshot → map, no UI: `image-sampling.js`, `classify.js` (settings, picks the mode),
+  `classify-parchment.js`, `classify-simple.js` (brightness and colour), `style-picker.js`, `trace-map.js` (puts
+  the result on the map).
 - `src/app/` shared state (`state.js`), undo (`history.js`), `events.js` ("map", "history", "tool"), `storage.js`.
-- `src/ui/` DOM: tools, canvas view, pointer/keyboard, palettes, room key, dialogs, files, map controls,
-  levels panel, screenshot overlay, auto-build panel. Any manual edit calls `finishAutoBuild()` first.
+- `src/ui/` DOM: `tools.js`, `canvas-view.js` (+ `map-image.js` cache, `status-bar.js`), `pointer.js`,
+  `tool-actions.js` (what each tool does at a square, shared with 3D), `map-edits.js` (`applyEdit`, `replaceMap`,
+  `bindUndoableText`: undoable whole-map changes), palettes, `style-picker.js`, room key, dialogs, `files.js`
+  (+ `downloads.js`, `export-png.js`), map controls, levels panel, screenshot overlay, auto-build panel.
+  Any manual edit calls `finishAutoBuild()` first (`applyEdit` and `replaceMap` do).
 - Templates button (`src/ui/templates.js`): ready-made maps listed in `src/data/templates.js`, each a map file
   wrapped as `export default {...};` in `src/data/templates/` (Prettier skips that folder), loaded only when the
   dialog opens. Molten Chasm is the only one; descriptions read as a short generic adventure hook.
   The old example map The Drowned Vault is not a template: it is `tests/fixtures/drowned-vault.json`, a
   multi-level map for tests. Picking one asks Save/Discard/Cancel like New (`askBeforeReplacing`) and is one undo step.
-- Save/Export use claude.ai's `downloads` capability when present, else a Blob download, else a dialog.
-- 2D drawing is cached (`src/ui/canvas-view.js`): the current level's view (`currentView()`) is painted once into an offscreen image (power-of-two
+- Save/Export use claude.ai's `downloads` capability when present, else a Blob download, else a dialog (`src/ui/downloads.js`).
+- 2D drawing is cached (`src/ui/map-image.js`): the current level's view (`currentView()`) is painted once into an offscreen image (power-of-two
   scale, max 8192 px a side / 32 Mpx) and frames just copy it plus overlays. The "map" event repaints it all;
   brush strokes mid-drag call `invalidateSquares` to repaint only what they touched. Anything that changes the map
   without emitting "map" must invalidate it too, or the 2D view goes stale. Zoomed in past the image limit,
   `drawMap(..., area)` draws only the visible squares.
 
-## Auto-build algorithm (`src/autobuild/classify.js`)
+## Auto-build algorithm (`src/autobuild/classify-parchment.js`)
 Modes: **Parchment** (`parchment`, auto-selected when the image median looks like parchment), Brightness (Otsu
 cutoff, border-based invert guess), Colour (click a floor spot, RGB distance).
 Image is resampled to 4×4 pixels per square. Parchment mode, tuned on the reference screenshot vs the user's hand-made map (see Evaluation data):
@@ -173,10 +182,12 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
 - "3D view" button in the header (`src/ui/view-switch.js`) swaps the stage to a WebGL canvas; `viewer.js` and three.js
   are only imported on first open. "2D map" / "Back to 2D" switch back. It's for exploring and editing, not export.
 - Look: "slightly realistic" on purpose (the 2D map is the cartoony one). Procedural tileable textures
-  (`textures.js`: flagstones, planks, liquids, lava...; colour + bump + glow maps, no image files), PBR materials
-  per terrain tinted by the map style (`materials.js`), shadowed key light, flickering point lights from braziers,
+  (`textures.js` on `noise.js`: flagstones, planks, liquids, lava...; colour + bump + glow maps, no image files), PBR
+  materials per terrain (`terrain-recipes.js`) tinted by the map style (`materials.js`), shadowed key light, flickering point lights from braziers,
   portals, candles and lava pools (fixed pool of 12 to avoid shader recompiles), a torch in walk mode.
-- Geometry (`scene-builder.js`): 1 unit = 1 square = 5 ft = one level, map y = world z, level z spans heights
+- Geometry (`scene-builder.js` runs the builders; `world.js` has the block queries and one record per floor):
+  `rock-geometry.js`, `floor-geometry.js` (+ `climb.js` stairs/ramps), `grid-lines.js`, `scatter.js`, `webs.js`,
+  `object-placement.js`, `glow-lights.js`, `walking.js` (`groundAt`). 1 unit = 1 square = 5 ft = one level, map y = world z, level z spans heights
   z..z+1 (the viewer shifts the group down by `base`, so ground is world 0). Rock squares are cubes with faces where
   they meet open space (walls in rock material, cut tops, ceilings underneath); floors sit on the cube below.
   Liquids build *up* like a water block: they fill `depth` (recipe) above their floor (deep water 0.92 fills the
@@ -187,17 +198,20 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
   open air over rock is plain floor; bedrock below level 0; indoors adds a roof over the top level. Quads merge per
   material and the scene rebuilds on every "map" event and during brush strokes. Stairs/ramps become steps/slopes
   up one level along their walk axis (`walkAxis` on the level view). Objects are primitive models in
-  `objects3d.js`, turned by `objectPose`, then fitted to their headroom (`fitObject`): pillars and low bars reach
+  `objects3d.js` (parts in `model-parts.js`), turned by `objectPose`, then fitted to their headroom
+  (`fitObject` in `object-placement.js`): pillars and low bars reach
   the ceiling, doors and secret doors get wall above them up to the lower of the ceiling and the walls beside
   them, anything too tall shrinks.
 - `groundAt(px, pz, feet)`: per square, the floors you could stand on and the solid spans; it returns the highest
   floor at most one level above your feet with `BODY_HEIGHT` of clearance (so you step up 5 ft, climb stairs,
   fall down drops, and can't walk through ceilings).
+- The viewer (`viewer.js`: renderer, frame loop, 3D bar) shares state through `viewer-state.js`; cameras in
+  `camera-rig.js`, lights in `lighting.js`, editing marks in `overlay3d.js`, animation in `scene-animation.js`.
 - Cameras: Orbit (right-drag turn, middle-drag pan, wheel zoom, WASD move) and Walk (first person, WASD, Shift runs).
   "Cut away above" (orbit default) hides everything above the current level; "Show all" (walk default) shows every
   level and the roof. Changing level glides the orbit camera; in walk mode the editor's level follows the walker.
   Point lights go to lights on and next to the current level.
-- Editing reuses `brushStrokeFor` / `clickActionFor` / `removeObjectAt` from `src/ui/pointer.js`, with normal undo.
+- Editing (`input3d.js`) reuses `brushStrokeFor` / `clickActionFor` / `removeObjectAt` from `src/ui/tool-actions.js`, with normal undo.
   Edits always go to the current level, whatever is clicked (walking onto another level makes it current).
   Room numbers, labels and screenshot moving stay 2D-only.
 

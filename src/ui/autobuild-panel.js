@@ -5,21 +5,22 @@
  * the map as it was before the session (`baseSnapshot`). Done keeps the result, Cancel restores the
  * base, and any manual edit keeps the result too (see finishAutoBuild).
  */
-import { FLOOR, TERRAINS } from "../data/terrain.js";
+import { FLOOR, WATER, LAVA, TERRAINS, terrainIndex } from "../data/terrain.js";
 import { MAP_STYLE_NAMES } from "../data/map-styles.js";
 import { editor, reference } from "../app/state.js";
 import { emit } from "../app/events.js";
 import { recordUndo, dropLastUndo, snapshot } from "../app/history.js";
-import { deserializeMap, parseCellKey, inBounds } from "../map/model.js";
+import { deserializeMap } from "../map/model.js";
+import { inBounds } from "../map/squares.js";
 import { clamp } from "../map/grid.js";
-import { resizeStoredLevels, carveAbove, refillAbove, isFloorTerrain } from "../map/levels.js";
 import { sampleImage, guessSettings, rowsFor } from "../autobuild/image-sampling.js";
 import { classify } from "../autobuild/classify.js";
 import { pickStyle } from "../autobuild/style-picker.js";
+import { traceOntoMap } from "../autobuild/trace-map.js";
 import { byId, createElement, showToast, setActiveButtons } from "./dom.js";
 import { fitView } from "./canvas-view.js";
 import { setTool } from "./tools.js";
-import { onStylePickedByHand } from "./palettes.js";
+import { onStylePickedByHand } from "./style-picker.js";
 import {
   loadScreenshot,
   readFileAsDataUrl,
@@ -35,9 +36,9 @@ const settings = {
   mode: "brightness",
   floorSensitivity: 0.8,
   darkSensitivity: 0.62,
-  darkTerrain: 3,
+  darkTerrain: LAVA,
   mainAreaOnly: true,
-  tint: { enabled: false, blue: 2, green: 16, pink: FLOOR },
+  tint: { enabled: false, blue: WATER, green: terrainIndex("Slime"), pink: FLOOR },
   threshold: 128,
   invert: false,
   targetColour: null,
@@ -82,31 +83,13 @@ function rebuild() {
     style = pick.style;
     session.styleReason = pick.reason;
   }
-  const oldSize = [map.w, map.h];
-  Object.assign(map, {
-    w: sample.width,
-    h: sample.height,
-    cells,
+  editor.map = traceOntoMap(map, cells, {
+    width: sample.width,
+    height: sample.height,
     style,
     title: editor.map.title,
+    clearObjects: session.clearObjects,
   });
-  resizeStoredLevels(map, ...oldSize);
-  // The screenshot is traced on the current level: open headroom over its floors, close it elsewhere.
-  for (let y = 0; y < map.h; y++) {
-    for (let x = 0; x < map.w; x++) {
-      if (isFloorTerrain(cells[y * map.w + x])) carveAbove(map, x, y, map.level);
-      else refillAbove(map, x, y, map.level);
-    }
-  }
-  if (session.clearObjects) {
-    map.obj = {};
-    map.notes = {};
-  }
-  for (const key in map.obj) {
-    const { x, y } = parseCellKey(key);
-    if (!inBounds(map, x, y)) delete map.obj[key];
-  }
-  editor.map = map;
 
   fitScreenshotToMap();
   saveScreenshotPlacement();

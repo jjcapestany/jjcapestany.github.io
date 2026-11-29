@@ -7,11 +7,15 @@
 import { CELL, FONT } from "../constants.js";
 import { MAP_STYLES, DEFAULT_STYLE } from "../data/map-styles.js";
 import { ROOM_NUMBER, TEXT_LABEL } from "../data/objects.js";
-import { isOpen, terrainAt, parseCellKey, inBounds } from "../map/model.js";
+import { isOpen, terrainAt, parseCellKey, inBounds } from "../map/squares.js";
 import { objectPose } from "../map/orientation.js";
+import { strokeHatching } from "./canvas-utils.js";
 import { drawTerrainCell } from "./terrain.js";
 import { drawObject } from "./objects.js";
 import { shadeElevation, drawCliffs, strokeLevelOutline } from "./elevation.js";
+
+/** Pixels between hatching lines on rock. */
+export const HATCH_SPACING = 7;
 
 export const styleOf = (map) => MAP_STYLES[map.style] || MAP_STYLES[DEFAULT_STYLE];
 
@@ -55,12 +59,7 @@ function drawHatching(ctx, map, style, area) {
     ctx.clip();
     ctx.strokeStyle = style.hatch;
     ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    for (let k = -height; k < width; k += 7) {
-      ctx.moveTo(k, height);
-      ctx.lineTo(k + height, 0);
-    }
-    ctx.stroke();
+    strokeHatching(ctx, width, height, HATCH_SPACING);
   }
   ctx.restore();
 }

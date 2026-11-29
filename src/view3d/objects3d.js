@@ -1,58 +1,14 @@
 /**
  * 3D models for map objects, built from simple shapes. Each model stands on its square's floor
  * with its origin at the square's centre and is built in the same base orientation as the 2D
- * painters (doors, bars, coffins and tables lie east-west, along x); scene-builder.js turns it.
- * Stairs and ramps are part of the floor geometry instead (see scene-builder.js).
+ * painters (doors, bars, coffins and tables lie east-west, along x); object-placement.js turns and fits it.
+ * Stairs and ramps are part of the floor geometry instead (see climb.js).
  *
  * Parts can carry userData.anim ("flame", "spin", "flicker") for the viewer's animation loop and
  * userData.light ({ color, intensity, distance, priority, flicker }) to request a point light.
  */
 import * as THREE from "three";
-
-const geometryCache = new Map();
-/** Shared geometry, created once per shape. */
-function geo(key, create) {
-  if (!geometryCache.has(key)) geometryCache.set(key, create());
-  return geometryCache.get(key);
-}
-
-function part(geometry, material, x = 0, y = 0, z = 0) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
-const box = (w, h, d) => geo(`box${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
-const cyl = (top, bottom, h, segments = 16, open = false) =>
-  geo(
-    `cyl${top},${bottom},${h},${segments},${open}`,
-    () => new THREE.CylinderGeometry(top, bottom, h, segments, 1, open),
-  );
-const sphere = (r, w = 16, h = 12) => geo(`sph${r},${w},${h}`, () => new THREE.SphereGeometry(r, w, h));
-const cone = (r, h, segments = 12) =>
-  geo(`cone${r},${h},${segments}`, () => new THREE.ConeGeometry(r, h, segments));
-
-function flame(m, scale, y, light) {
-  const outer = part(cone(0.16, 0.48, 10), m.flame, 0, y + 0.22 * scale, 0);
-  outer.scale.setScalar(scale);
-  outer.castShadow = false;
-  outer.userData.anim = "flame";
-  const inner = part(cone(0.08, 0.3, 8), m.flame, 0, y + 0.14 * scale, 0);
-  inner.scale.setScalar(scale);
-  inner.castShadow = false;
-  inner.userData.anim = "flame";
-  const group = new THREE.Group();
-  group.add(outer, inner);
-  if (light) {
-    const anchor = new THREE.Object3D();
-    anchor.position.set(0, y + 0.4 * scale, 0);
-    anchor.userData.light = light;
-    group.add(anchor);
-  }
-  return group;
-}
+import { geo, part, box, cyl, sphere, cone, flame } from "./model-parts.js";
 
 /** A hooded figure; `big` for bosses. */
 function figure(m, big) {
@@ -95,6 +51,7 @@ function figure(m, big) {
   return g;
 }
 
+/** One builder per object type: (object materials, rock materials) -> a THREE.Group. */
 const MODELS = {
   door(m) {
     const g = new THREE.Group();
@@ -378,6 +335,7 @@ const MODELS = {
   },
 };
 
+/** A built model per type and material set; new models are clones of it. */
 const prototypes = new Map();
 
 /** A new model for an object type (copies share geometry and materials), or null if unknown. */
