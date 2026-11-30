@@ -115,8 +115,8 @@ export function ensureLevel(map, z) {
 
 /**
  * Adds a level on top of the stack (or under the bottom) and switches to it. A level under the
- * bottom is solid rock to carve. A level on top starts as open air wherever the level below is open
- * (floors and air), so there is nothing to clear; above rock it stays rock, so walls carry on up.
+ * bottom is solid rock to carve. A level on top is all open air: you stand on the rock tops and look
+ * down into the rooms below, and build up from there.
  */
 export function addLevel(map, below = false) {
   if (map.levels.length >= maxLevelsFor(map)) return false;
@@ -126,8 +126,7 @@ export function addLevel(map, below = false) {
   } else {
     const z = map.levels.length;
     ensureLevel(map, z);
-    const under = layerOf(map, z - 1).cells;
-    map.levels[z].cells = under.map((terrain) => (terrain === ROCK ? ROCK : AIR));
+    map.levels[z].cells.fill(AIR);
     switchLevel(map, z);
   }
   return true;

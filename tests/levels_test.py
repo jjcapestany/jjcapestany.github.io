@@ -169,10 +169,9 @@ def main():
         # --- Add and delete levels.
         n = ev(pg, "return T.map().levels.length")
         pg.click('#level-add-above'); pg.wait_for_timeout(200)
-        m = ev(pg, """const m = T.map(); const under = T.levels.layerOf(m, m.level - 1).cells;
-          const fits = m.cells.every((t, i) => (under[i] === ROCK_ ? t === ROCK_ : t === AIR_));
-          return [m.levels.length, m.level, T.levels.floorSquares(m, m.level), fits]""".replace('ROCK_', str(ROCK)).replace('AIR_', str(AIR)))
-        check('add a level on top (open air over open squares, rock over rock) and go there', m == [n + 1, n, 0, True], m)
+        m = ev(pg, """const m = T.map(); const fits = m.cells.every((t) => t === AIR_);
+          return [m.levels.length, m.level, T.levels.floorSquares(m, m.level), fits]""".replace('AIR_', str(AIR)))
+        check('add a level on top (all open air) and go there', m == [n + 1, n, 0, True], m)
         pg.click('#level-delete'); pg.wait_for_timeout(200)
         check('delete an empty level', ev(pg, "return T.map().levels.length") == n)
 

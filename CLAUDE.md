@@ -71,8 +71,8 @@ a dot until this browser has opened its notes.
 ## Levels (`src/map/levels.js`, `level-view.js`, `carving.js`, `src/ui/levels-panel.js`) — this replaced the old per-square elevation
 - Minecraft-style: the map is a stack of 5 ft levels (max 16, and w·h·levels ≤ 600k). Every square of every level
   is ROCK (solid block), AIR (Open air, terrain 38: no floor, drops to the level below) or a floor terrain. Below
-  level 0 is solid; above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). A level added below is rock; one added on top copies the level under it
-  as rock where that is rock (walls carry on up) and open air everywhere else (`addLevel`).
+  level 0 is solid; above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). A level added below is rock; one added on top is all open air (`addLevel`;
+  the user wants it that way: you stand on the rock tops and build up).
 - The user's rules: **edits only change the level being edited** (2D and 3D), and **levels are only created when the
   user adds them** (Add level on top / below). Nothing else may call `ensureLevel`.
 - The world is rock you carve: `paintSquare` paints the square *on the current level*. Floor on rock digs it out
