@@ -8,6 +8,16 @@
  */
 export const CHANGELOG = [
   {
+    version: "1.1",
+    date: "2026-11-29",
+    title: "More styles, more terrain",
+    notes: [
+      "25 new map styles and 6 new terrains: tall grass, sewer water, treasure, marble, straw and spikes.",
+      "A cleaner side panel that follows your tool, with map options moved to Map settings.",
+      "A sharper new logo!",
+    ],
+  },
+  {
     version: "1.0.1",
     date: "2026-11-28",
     notes: ["New logo!"],

@@ -12,7 +12,7 @@ deploy if any are missed.
 
 Logo: a toast slice with grid-line grill marks. `favicon.svg` is the icon (also `favicon-32.png`, `apple-touch-icon.png`);
 `logo.svg` / `logo-dark.svg` add the name "Griddlemaps" below it, `logo-wide.svg` / `logo-wide-dark.svg` to its right;
-`wordmark.svg` is the name alone (the header masks it with a theme colour). All set in Fredoka SemiBold (OFL) and converted to
+`wordmark.svg` is the name alone (the header masks it with a theme colour). All set in Chakra Petch Bold (OFL) and converted to
 outlines so it needs no font. The map file format keeps `format: "griddle-map"` (files depend on it).
 
 It was first built in a Claude chat as a single-file claude.ai artifact, then split into modules here.
@@ -126,7 +126,7 @@ a dot until this browser has opened its notes.
   `cellAt`, switch/add/remove, counts), `level-view.js` (what a level looks like from above: `surfaceAt`,
   `levelView`, `wholeMapView`), `carving.js` (`paintSquare`, headroom, the Height tool's `setSurfaceRise`),
   `editing.js` (brush, shapes, fill, objects, room numbers), `orientation.js`, `tidy.js`, `grid.js` (regions,
-  growth, lines), `starter.js` (first-visit map: one empty 10×8 room on 40×30; New doesn't ask about it while untouched).
+  growth, lines), `starter.js` (first-visit map and what New starts: one empty 10×8 room on 40×30; New doesn't ask about it while untouched).
   Dependencies only point down that list's layers: squares ← levels ← level-view ← carving ← editing.
 - `src/render/` canvas drawing: `terrain.js` (one painter per pattern), `objects.js` (one painter per object),
   `elevation.js` (shading, cliffs, level outline), `map-renderer.js` (layers: rock, hatch, terrain, floor grid,

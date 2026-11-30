@@ -4,7 +4,7 @@
  *   rock-geometry.js    rock cubes (walls, cut tops, ceilings), bedrock, the indoor roof
  *   floor-geometry.js   floors, liquids, pit hollows, grates, slabs, stairs and ramps (climb.js)
  *   grid-lines.js       the play grid over every floor
- *   scatter.js          rubble, mushrooms and crystals on their squares
+ *   scatter.js          rubble, mushrooms, crystals, grass, coins and spikes
  *   webs.js             cobweb sheets over Web squares
  *   object-placement.js objects, fitted to the room they stand in (models in objects3d.js)
  *   glow-lights.js      point lights over glowing floors

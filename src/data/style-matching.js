@@ -25,6 +25,11 @@ const STYLE_HINTS_BY_NAME = {
   Ash: "molten",
   Moss: "forest",
   Cobbles: "city",
+  Crystal: "crystal",
+  "Tall grass": "grassland",
+  "Sewer water": "sewer",
+  Marble: "marble",
+  Straw: "village",
 };
 
 /** Terrain index -> style it suggests when that terrain dominates the map. */
@@ -47,4 +52,8 @@ export const TERRAIN_STYLE_REASONS = {
   bog: "swamp and mud",
   tavern: "wooden floors",
   city: "cobbles",
+  crystal: "crystal",
+  sewer: "sewer water",
+  marble: "marble floors",
+  village: "straw",
 };

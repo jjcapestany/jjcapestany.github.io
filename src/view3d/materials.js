@@ -262,6 +262,8 @@ export function objectMaterials(style) {
         roughness: 0.7,
       }),
       mushroomStem: standard({ color: "#d9cfb8", roughness: 0.8 }),
+      spike: standard({ color: "#9a9aa2", roughness: 0.35, metalness: 0.45 }),
+      grassBlade: standard({ color: "#5d7f32", roughness: 0.9, side: THREE.DoubleSide }),
       rubble: standard({ map: statue.map, color: "#9a9184", roughness: 0.95, flatShading: true }),
     };
   });

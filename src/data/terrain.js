@@ -265,17 +265,58 @@ export const TERRAINS = [
     marks: ["#b8ecff", "#000"],
     note: "Blue lava: fire damage on entry",
   },
+  {
+    name: "Tall grass",
+    pattern: "tallgrass",
+    fill: ["#6e9a3e", "#e6e6e6"],
+    marks: ["#2f5419", "#000"],
+    note: "Tall grass: lightly obscured, difficult terrain",
+  },
+  {
+    name: "Sewer water",
+    pattern: "sewage",
+    fill: ["#5c5934", "#cfcfcf"],
+    marks: ["#2f2d17", "#000"],
+    note: "Sewer water: difficult terrain, filth may cause disease",
+  },
+  {
+    name: "Treasure",
+    pattern: "coins",
+    fill: ["#d4ab45", "#f2f2f2"],
+    marks: ["#7a5510", "#000"],
+    note: "Treasure hoard: coins underfoot, difficult terrain",
+  },
+  {
+    name: "Marble",
+    pattern: "marble",
+    fill: ["#ece7df", "#fff"],
+    marks: ["#8f8478", "#666"],
+    note: "Polished marble floor",
+  },
+  {
+    name: "Straw",
+    pattern: "straw",
+    fill: ["#d9bd6c", "#f0f0f0"],
+    marks: ["#94742a", "#555"],
+    note: "Loose straw: flammable",
+  },
+  {
+    name: "Spikes",
+    pattern: "spikes",
+    marks: ["rgba(0,0,0,.65)", "#000"],
+    note: "Spikes: difficult terrain, piercing damage on entry",
+  },
 ];
 
 /** Palette sections in order: [heading, terrain names in order]. Only the palette uses this, so regroup freely. */
 export const TERRAIN_GROUPS = [
   ["Basics", ["Rock", "Floor", "Open air", "Pit"]],
-  ["Built floors", ["Tiles", "Cobbles", "Wood", "Carpet", "Grate"]],
+  ["Built floors", ["Tiles", "Marble", "Cobbles", "Wood", "Straw", "Carpet", "Grate"]],
   ["Ground", ["Dirt", "Rubble", "Sand", "Mud", "Snow", "Ice"]],
-  ["Plants", ["Grass", "Moss", "Roots", "Thorns", "Mushrooms"]],
-  ["Water", ["Shallow water", "Water", "Deep water", "Swamp"]],
+  ["Plants", ["Grass", "Tall grass", "Moss", "Roots", "Thorns", "Mushrooms"]],
+  ["Water", ["Shallow water", "Water", "Deep water", "Swamp", "Sewer water"]],
   ["Fire", ["Lava", "Cooled lava", "Ash", "Green lava", "Blue lava"]],
-  ["Hazards", ["Quicksand", "Slime", "Oil", "Blood", "Bones", "Web"]],
+  ["Hazards", ["Spikes", "Quicksand", "Slime", "Oil", "Blood", "Bones", "Treasure", "Web"]],
   ["Magic", ["Arcane", "Sacred", "Crystal", "Void"]],
 ];
 

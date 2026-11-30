@@ -155,6 +155,20 @@ const RECIPES = {
   Grate: { kind: "grate", c1: "#3a3d42", c2: "#5a4636", rough: 0.55, metal: 0.8, sink: 0.45, see: true },
   Arcane: { kind: "rune", c1: "#2c3352", c2: "#7fd0ff", glow: "#6fc8ff", glowK: 1.6, rough: 0.6 },
   Sacred: { kind: "rune", c1: "#a59a7a", c2: "#ffd36a", glow: "#ffcc55", glowK: 1.4, rough: 0.6 },
+  "Tall grass": { kind: "grass", c1: "#4a6a28", c2: "#2a3a18", rough: 0.95, scatter: "grass" },
+  "Sewer water": {
+    kind: "liquid",
+    c1: "#1f1d10",
+    c2: "#4a4524",
+    rough: 0.18,
+    depth: 0.35,
+    flow: 0.005,
+    opacity: 0.96,
+  },
+  Treasure: { kind: "coins", c1: "#a07a28", c2: "#e8c25a", rough: 0.35, metal: 0.85, scatter: "coins" },
+  Marble: { kind: "marble", c1: "#eeeae3", c2: "#cfc8bd", c3: "#8a8378", rough: 0.18, metal: 0.04 },
+  Straw: { kind: "straw", c1: "#8a6a2a", c2: "#e2c776", rough: 0.98 },
+  Spikes: { kind: "flag", c1: "floor", c2: "floor2", rough: 0.85, scatter: "spikes", styleFloor: true },
 };
 
 const FALLBACK = RECIPES.Floor;

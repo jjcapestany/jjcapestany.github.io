@@ -2,19 +2,17 @@
 import { MAP_SIZE, MAX_TITLE_LENGTH } from "../constants.js";
 import { editor } from "../app/state.js";
 import { undo, redo, canUndo, canRedo } from "../app/history.js";
-import { createBlankMap, resizeMap } from "../map/model.js";
+import { resizeMap } from "../map/model.js";
 import { clamp } from "../map/grid.js";
 import { tidyEdges } from "../map/tidy.js";
 import { levelCount, floorSquares, layerOf } from "../map/levels.js";
-import { isStarterMap } from "../map/starter.js";
+import { createStarterMap, isStarterMap } from "../map/starter.js";
 import { styleOf } from "../render/map-renderer.js";
 import { byId, createElement, showToast } from "./dom.js";
 import { openDialog, closeDialog, dialogButtons } from "./dialogs.js";
 import { saveMap } from "./files.js";
 import { finishAutoBuild } from "./autobuild-panel.js";
 import { applyEdit, replaceMap, bindUndoableText } from "./map-edits.js";
-
-const NEW_MAP_SIZE = { width: 40, height: 30 };
 
 export function undoEdit() {
   finishAutoBuild();
@@ -97,10 +95,11 @@ export function askBeforeReplacing(heading, replace) {
   });
 }
 
-const newMap = () => askBeforeReplacing("Start a new map?", startBlankMap);
+const newMap = () => askBeforeReplacing("Start a new map?", startNewMap);
 
-function startBlankMap() {
-  replaceMap(createBlankMap(NEW_MAP_SIZE.width, NEW_MAP_SIZE.height));
+/** A new map is the same one empty room a first-time visitor starts with. */
+function startNewMap() {
+  replaceMap(createStarterMap());
   showToast("New map. Press Undo to get the old one back.");
 }
 

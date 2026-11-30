@@ -433,6 +433,174 @@ const TERRAIN_PATTERNS = {
     ctx.lineTo(px + CELL / 2 + 5, py + CELL - 14);
     ctx.stroke();
   },
+  /** Dense, long, leaning blades in clusters (Tall grass). */
+  tallgrass(ctx, { px, py, hash, rand }) {
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const cx = px + 4 + ((hash >>> (i * 5)) % 24);
+      const cy = py + 12 + ((hash >>> (i * 4 + 1)) % 18);
+      const lean = (rand(i) % 5) - 2;
+      for (const s of [-1, 0, 1]) {
+        ctx.moveTo(cx + s * 1.5, cy);
+        ctx.quadraticCurveTo(cx + s * 2, cy - 6, cx + s * 4 + lean, cy - 11);
+      }
+    }
+    ctx.stroke();
+  },
+  /** A sluggish wave and floating muck (Sewer water). */
+  sewage(ctx, { px, py, hash, rand }) {
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (let i = 0; i < 2; i++) {
+      const yy = py + 9 + i * 13 + (hash % 3);
+      const xx = px + 3 + ((hash >>> (i * 4)) % 8);
+      ctx.moveTo(xx, yy);
+      ctx.quadraticCurveTo(xx + 5, yy - 2.5, xx + 10, yy);
+      ctx.quadraticCurveTo(xx + 15, yy + 2.5, xx + 20, yy);
+    }
+    ctx.stroke();
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.ellipse(
+        px + 5 + ((hash >>> (i * 6 + 2)) % 22),
+        py + 5 + ((hash >>> (i * 5 + 3)) % 22),
+        1.4 + (rand(i + 4) % 3) * 0.6,
+        1,
+        rand(i) * 0.3,
+        0,
+        7,
+      );
+      ctx.fill();
+    }
+  },
+  /** Heaped coins with a glint and the odd gem (Treasure). */
+  coins(ctx, { px, py, hash, rand, print, ink }) {
+    const gold = print ? "#fff" : "#f3d16a";
+    ctx.lineWidth = 0.9;
+    for (let i = 0; i < 8; i++) {
+      const cx = px + 4 + ((hash >>> (i * 3)) % 24);
+      const cy = py + 4 + ((hash >>> (i * 4 + 1)) % 24);
+      ctx.fillStyle = gold;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 3, 2.3, 0, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = ink;
+      ctx.stroke();
+    }
+    if (rand(6) % 3 === 0) {
+      const gx = px + 8 + (rand(7) % 16);
+      const gy = py + 8 + (rand(8) % 16);
+      ctx.fillStyle = print ? "#000" : ["#d63a4a", "#3a8fd6", "#3fbf6a"][rand(9) % 3];
+      ctx.beginPath();
+      ctx.moveTo(gx, gy - 3);
+      ctx.lineTo(gx + 3, gy);
+      ctx.lineTo(gx, gy + 3);
+      ctx.lineTo(gx - 3, gy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  },
+  /**
+   * Marble, matching the 3D floor: four slabs per square with thin joints, some slabs a little warmer,
+   * a soft cloud and, on most slabs, one thin wandering vein ending at the slab's edges (Marble).
+   */
+  marble(ctx, { px, py, hash, print }) {
+    const half = CELL / 2;
+    for (let i = 0; i < 4; i++) {
+      const sx = px + (i % 2) * half;
+      const sy = py + Math.floor(i / 2) * half;
+      const h = cellHashMix(hash, i);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sx, sy, half, half);
+      ctx.clip();
+      if (!print) {
+        if (h % 3 === 0) {
+          ctx.fillStyle = "rgba(170,140,100,.10)";
+          ctx.fillRect(sx, sy, half, half);
+        }
+        const cx = sx + 3 + ((h >>> 4) % 10);
+        const cy = sy + 3 + ((h >>> 8) % 10);
+        const cloud = ctx.createRadialGradient(cx, cy, 0, cx, cy, 9);
+        cloud.addColorStop(0, "rgba(170,145,110,.16)");
+        cloud.addColorStop(1, "rgba(170,145,110,0)");
+        ctx.fillStyle = cloud;
+        ctx.fillRect(sx, sy, half, half);
+      }
+      // A vein entering on one side and leaving on another, with a kink and a short branch.
+      const t = (k) => ((h >>> k) % 12) + 2;
+      const fromLeft = (h >>> 12) & 1;
+      const [x0, y0] = fromLeft ? [sx, sy + t(13)] : [sx + t(13), sy];
+      const [x1, y1] = fromLeft ? [sx + half, sy + t(17)] : [sx + t(17), sy + half];
+      const kx = sx + t(21);
+      const ky = sy + t(25);
+      ctx.globalAlpha = (h >>> 29) % 3 ? 0.65 : 0;
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo((x0 + kx) / 2 + 2, (y0 + ky) / 2 - 2, kx, ky);
+      ctx.quadraticCurveTo((kx + x1) / 2 - 2, (ky + y1) / 2 + 2, x1, y1);
+      if (h & 0x10000000) {
+        ctx.moveTo(kx, ky);
+        ctx.lineTo(kx + (fromLeft ? 3 : 5), ky + (fromLeft ? 5 : -3));
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+    // Slab joints.
+    ctx.lineWidth = 0.8;
+    ctx.globalAlpha = 0.9;
+    ctx.beginPath();
+    for (const d of [0.5, half]) {
+      ctx.moveTo(px + d, py);
+      ctx.lineTo(px + d, py + CELL);
+      ctx.moveTo(px, py + d);
+      ctx.lineTo(px + CELL, py + d);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  },
+  /** Short strands of straw lying every which way (Straw). */
+  straw(ctx, { px, py, hash }) {
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const h = cellHashMix(hash, i);
+      const cx = px + 4 + (h % 24);
+      const cy = py + 4 + ((h >>> 5) % 24);
+      const a = ((h >>> 10) % 16) * 0.2;
+      const len = 3 + ((h >>> 14) % 4);
+      ctx.moveTo(cx - Math.cos(a) * len, cy - Math.sin(a) * len);
+      ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+    }
+    ctx.stroke();
+  },
+  /** A grid of spike points seen from above, each a small four-pointed star (Spikes). */
+  spikes(ctx, { px, py, print }) {
+    for (let iy = 0; iy < 3; iy++) {
+      for (let ix = 0; ix < 3; ix++) {
+        const cx = px + 6 + ix * 10 + (iy % 2) * 2;
+        const cy = py + 6 + iy * 10;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 3.5);
+        ctx.lineTo(cx + 1.2, cy - 1.2);
+        ctx.lineTo(cx + 3.5, cy);
+        ctx.lineTo(cx + 1.2, cy + 1.2);
+        ctx.lineTo(cx, cy + 3.5);
+        ctx.lineTo(cx - 1.2, cy + 1.2);
+        ctx.lineTo(cx - 3.5, cy);
+        ctx.lineTo(cx - 1.2, cy - 1.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = print ? "#fff" : "rgba(255,255,255,.7)";
+    for (let iy = 0; iy < 3; iy++)
+      for (let ix = 0; ix < 3; ix++) dot(ctx, px + 6 + ix * 10 + (iy % 2) * 2, py + 6 + iy * 10, 0.7);
+  },
   /** A rune circle with a triangle, turned by the square's hash (Arcane, Sacred). */
   rune(ctx, { px, py, hash }) {
     const cx = px + CELL / 2;
@@ -451,6 +619,13 @@ const TERRAIN_PATTERNS = {
     dot(ctx, cx, cy, 1.6);
   },
 };
+
+/** A fresh 32-bit hash from a square's hash and a counter, for patterns needing more than the hash's bits. */
+function cellHashMix(hash, i) {
+  let h = (hash ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
 
 /** Decorations in the map style's colours, by terrain index (Rock and Floor have none). */
 const BUILT_IN_DECORATIONS = {

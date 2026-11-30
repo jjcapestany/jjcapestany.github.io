@@ -102,7 +102,7 @@ export const STYLE_LOOKS = {
   mountain: {
     floor: { kind: "ground", c1: "#88857e", c2: "#a9a69e", speck: 0.16, speckK: 0.7 },
     wall: { kind: "rock", c1: "#50545a", c2: "#7f838a" },
-    top: { kind: "ground", c1: "#c4c8cd", c2: "#eceef0", speck: 0.04, speckK: 0.9 },
+    top: { kind: "ground", c1: "#6c7077", c2: "#8f939a", speck: 0.12, speckK: 0.75 },
   },
   coast: {
     floor: { kind: "ground", c1: "#cfb684", c2: "#ead7a8", period: 6, speck: 0.1, speckK: 0.85 },
@@ -143,5 +143,133 @@ export const STYLE_LOOKS = {
     floor: { kind: "plank", c1: "#625a50", c2: "#8a8073" },
     wall: { kind: "bricks", c1: "#474b4f", c2: "#666b70" },
     top: { kind: "shingle", c1: "#363c44", c2: "#505862" },
+  },
+  sketch: {
+    floor: { kind: "tile", c1: "#c9c6bd", c2: "#e6e3da", rough: 0.6 },
+    wall: { kind: "rock", c1: "#8a8780", c2: "#b4b1a9" },
+    top: { kind: "ground", c1: "#d6d2c8", c2: "#eeebe3" },
+  },
+  crystal: {
+    floor: { kind: "cracks", c1: "#2e2a3c", c2: "#4a4460", rough: 0.4 },
+    wall: { kind: "rock", c1: "#1a1426", c2: "#3a2e50" },
+  },
+  mine: {
+    floor: { kind: "ground", c1: "#6e5a44", c2: "#8f7a5e", speck: 0.12, speckK: 0.75 },
+    wall: { kind: "rock", c1: "#3a2e24", c2: "#5e4a3a" },
+    top: { kind: "ground", c1: "#5a4a3a", c2: "#7a6650", rough: 1 },
+  },
+  marble: {
+    floor: { kind: "tile", c1: "#d8d6d0", c2: "#f4f3ef", rough: 0.25 },
+    wall: { kind: "bricks", c1: "#b8b5ae", c2: "#dcd9d2" },
+    top: { kind: "shingle", c1: "#bdb8ac", c2: "#dedad0" },
+  },
+  barrow: {
+    floor: { kind: "flag", c1: "#6e6a58", c2: "#8e8a74" },
+    wall: { kind: "rock", c1: "#33392a", c2: "#545c44" },
+    top: { kind: "grass", c1: "#4e6a34", c2: "#334a22" },
+  },
+  village: {
+    floor: { kind: "ground", c1: "#8e7a52", c2: "#b09a6a", period: 6, speck: 0.08 },
+    wall: { kind: "timber", c1: "#e0d4b4", c2: "#5a4024" },
+    top: { kind: "shingle", c1: "#9a8240", c2: "#c0a65a" },
+  },
+  palace: {
+    floor: { kind: "tile", c1: "#cfc4ae", c2: "#efe6d2", rough: 0.3 },
+    wall: { kind: "bricks", c1: "#6e2236", c2: "#8e3a4e" },
+    top: { kind: "shingle", c1: "#3a2a5a", c2: "#544078" },
+  },
+  shadow: {
+    floor: { kind: "flag", c1: "#3e3e42", c2: "#58585e" },
+    wall: { kind: "rock", c1: "#1c1c20", c2: "#38383e" },
+    top: { kind: "ground", c1: "#2c2c30", c2: "#444449" },
+  },
+  fairy: {
+    floor: { kind: "grass", c1: "#3a7a6a", c2: "#24504a" },
+    wall: { kind: "foliage", c1: "#3a1a4a", c2: "#6a3a7a" },
+    top: { kind: "foliage", c1: "#4a2060", c2: "#7a4a8a" },
+    ceiling: { kind: "foliage", c1: "#2a1036", c2: "#4a2a5a" },
+  },
+  flesh: {
+    floor: { kind: "ground", c1: "#5a2a34", c2: "#7e3e4a", period: 5, rough: 0.35 },
+    wall: { kind: "rock", c1: "#3a121c", c2: "#6a2632" },
+    top: { kind: "ground", c1: "#4a1822", c2: "#6e2a36", period: 4 },
+  },
+  stars: {
+    floor: { kind: "tile", c1: "#1e2748", c2: "#303c66", rough: 0.3 },
+    wall: { kind: "rock", c1: "#0c1228", c2: "#222c50" },
+    top: { kind: "ground", c1: "#141a34", c2: "#e8eeff", speck: 0.03, speckK: 0.95 },
+  },
+  snowy: {
+    floor: { kind: "ground", c1: "#c9d2dc", c2: "#eef2f6", speck: 0.03, speckK: 0.92 },
+    wall: { kind: "rock", c1: "#6a7684", c2: "#9aa6b4" },
+    top: { kind: "ground", c1: "#e4eaf0", c2: "#ffffff", speck: 0.03, speckK: 0.92 },
+  },
+  slate: {
+    floor: { kind: "flag", c1: "#5e6670", c2: "#7c8590", rough: 0.4 },
+    wall: { kind: "rock", c1: "#1e242c", c2: "#3a434e" },
+    top: { kind: "ground", c1: "#2e353e", c2: "#48515c" },
+  },
+  volcanic: {
+    floor: { kind: "ground", c1: "#4a4644", c2: "#6e6a66", rough: 1, speck: 0.1 },
+    wall: { kind: "rock", c1: "#1a1716", c2: "#38322f" },
+    top: { kind: "ground", c1: "#2a2725", c2: "#45403c", rough: 1 },
+  },
+  quarry: {
+    floor: { kind: "flag", c1: "#b4a88c", c2: "#d4c9ae" },
+    wall: { kind: "bricks", c1: "#9a8a6a", c2: "#bcae8e" },
+    top: { kind: "ground", c1: "#a69878", c2: "#c4b898" },
+  },
+  highland: {
+    floor: { kind: "ground", c1: "#7e7c6a", c2: "#a19e88", period: 5 },
+    wall: { kind: "rock", c1: "#3e4a3a", c2: "#64705c" },
+    top: { kind: "foliage", c1: "#4e3e52", c2: "#6e5a6e" },
+  },
+  shore: {
+    floor: { kind: "ground", c1: "#8a8e8c", c2: "#b4b8b4", speck: 0.2, speckK: 0.7 },
+    wall: { kind: "rock", c1: "#3e464c", c2: "#666e74" },
+    top: { kind: "ground", c1: "#dfe6ea", c2: "#f6f9fa", speck: 0.04, speckK: 0.9 },
+  },
+  reef: {
+    floor: { kind: "ground", c1: "#c9b48a", c2: "#e6d4aa", period: 6, speck: 0.1, speckK: 0.85 },
+    wall: { kind: "rock", c1: "#a0443a", c2: "#d4786a" },
+    top: { kind: "ground", c1: "#c06a5a", c2: "#e09080", period: 4 },
+  },
+  wreck: {
+    floor: { kind: "plank", c1: "#3a3226", c2: "#54483a" },
+    wall: { kind: "rock", c1: "#142230", c2: "#2c3e50" },
+    top: { kind: "ground", c1: "#1c2a36", c2: "#34465a" },
+  },
+  river: {
+    floor: { kind: "ground", c1: "#7a6a48", c2: "#9a8a62", rough: 0.6, speck: 0.05 },
+    wall: { kind: "foliage", c1: "#2a5a2a", c2: "#4e8a3e" },
+    top: { kind: "foliage", c1: "#2e6a2e", c2: "#5a9a44" },
+    ceiling: { kind: "foliage", c1: "#1e4a1e", c2: "#3a6a2e" },
+  },
+  autumn: {
+    floor: { kind: "leaves", c1: "#6a4220", c2: "#9a6a34", rough: 0.95 },
+    wall: { kind: "foliage", c1: "#6a2a10", c2: "#b8601e" },
+    top: { kind: "foliage", c1: "#8a3a14", c2: "#d08030" },
+    ceiling: { kind: "foliage", c1: "#4a1e0c", c2: "#7a3a16" },
+  },
+  meadow: {
+    floor: { kind: "grass", c1: "#7a9a4a", c2: "#5a7a34" },
+    wall: { kind: "foliage", c1: "#6a4a7a", c2: "#a07ab0" },
+    top: { kind: "foliage", c1: "#7a5a8a", c2: "#c08ac0" },
+    ceiling: { kind: "foliage", c1: "#4a3456", c2: "#6e5080" },
+  },
+  savanna: {
+    floor: { kind: "grass", c1: "#b09a4a", c2: "#8a7a34" },
+    wall: { kind: "foliage", c1: "#5a6a2a", c2: "#8a9a40" },
+    top: { kind: "grass", c1: "#b8a048", c2: "#8e7a30" },
+  },
+  birch: {
+    floor: { kind: "leaves", c1: "#8a8a5a", c2: "#b4b07a", rough: 0.9 },
+    wall: { kind: "foliage", c1: "#5a7a3a", c2: "#9cbc6a" },
+    top: { kind: "foliage", c1: "#6a8a40", c2: "#a8c870" },
+    ceiling: { kind: "foliage", c1: "#3e5a2a", c2: "#6a8a44" },
+  },
+  grotto: {
+    floor: { kind: "flag", c1: "#7e7b72", c2: "#9c998f", rough: 0.35 },
+    wall: { kind: "rock", c1: "#b8ac90", c2: "#dcd0b4" },
   },
 };

@@ -141,7 +141,7 @@ h1 {
   --wordmark: light-dark(#7a3812, #f2b84b);
   display: block;
   height: 16px;
-  aspect-ratio: 230.27 / 37.44;
+  aspect-ratio: 238.14 / 37.44;
   background: var(--wordmark);
   -webkit-mask: url("wordmark.svg") center / contain no-repeat;
   mask: url("wordmark.svg") center / contain no-repeat;

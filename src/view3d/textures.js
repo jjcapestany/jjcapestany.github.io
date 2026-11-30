@@ -162,6 +162,42 @@ const PAINTERS = {
     const glow = smooth(0.55, 0.8, s);
     return [...mixRgb(r.c1, r.c2, glow), s, glow * 0.8];
   },
+  /** Polished marble: two big slabs per square with soft clouding and dark veins (c3). */
+  marble(u, v, r) {
+    const n = 2 * TEXTURE_SQUARES;
+    const fx = (u * n) % 1;
+    const fy = (v * n) % 1;
+    const joint = smooth(0.004, 0.014, Math.min(fx, 1 - fx, fy, 1 - fy));
+    const id = hash(wrap(Math.floor(u * n), n), wrap(Math.floor(v * n), n), r.seed);
+    const cloud = fbm(u, v, 3, r.seed + id * 7, 5);
+    const warp = fbm(u, v, 4, r.seed + 3, 4);
+    const vein = 1 - smooth(0.0, 0.08, Math.abs(Math.sin((u + v + warp * 1.4 + id) * Math.PI * 2)));
+    const fine = 1 - smooth(0.0, 0.03, Math.abs(fbm(u, v, 3, r.seed + 8, 5) - 0.5));
+    const base = mixRgb(r.c1, r.c2, smooth(0.35, 0.8, cloud) * 0.6);
+    const c = mixRgb(base, r.c3, clamp01(vein * 0.55 + fine * 0.15));
+    return [...scale(c, (0.94 + id * 0.08) * lerp(0.55, 1, joint)), 0.3 + joint * 0.6, 0];
+  },
+  /** Loose straw: short strands lying in every direction. */
+  straw(u, v, r) {
+    const cell = voronoi(u, v, 24, r.seed, 0.95);
+    const a = cell.id * Math.PI;
+    const across = (u * Math.sin(a) - v * Math.cos(a)) * 56;
+    const strand = Math.pow(Math.abs(Math.sin(across * Math.PI)), 0.6);
+    const shade = smooth(0.0, 0.1, cell.edge);
+    const big = fbm(u, v, 4, r.seed + 2, 4);
+    const c = scale(mixRgb(r.c1, r.c2, strand * 0.7 + big * 0.3), lerp(0.55, 1, shade));
+    return [...c, strand * 0.5 + shade * 0.5, 0];
+  },
+  /** A carpet of coins: small round discs (c2 gold) heaped over darker gold (c1). */
+  coins(u, v, r) {
+    const cell = voronoi(u, v, 26, r.seed, 0.9);
+    const disc = smooth(0.42, 0.32, cell.d1);
+    const rim = 1 - smooth(0.0, 0.05, Math.abs(cell.d1 - 0.37));
+    const pile = fbm(u, v, 4, r.seed + 2, 4);
+    const lit = 0.75 + 0.45 * cell.id;
+    const c = mixRgb(scale(r.c1, 0.5 + 0.4 * pile), scale(r.c2, lit), disc);
+    return [...mixRgb(c, scale(r.c1, 0.6), rim * 0.5), disc * 0.6 + pile * 0.4, 0];
+  },
   /** Rough natural rock for walls and cliffs: noise with faint horizontal strata. */
   rock(u, v, r) {
     const warp = fbm(u, v, 4, r.seed + 1, 3);

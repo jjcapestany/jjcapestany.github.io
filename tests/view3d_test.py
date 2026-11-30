@@ -21,12 +21,12 @@ OBJECTS = ['door', 'secret', 'bars', 'stairs', 'pillar', 'statue', 'chest', 'tra
            'portal', 'brazier', 'crate', 'barrel', 'tree', 'boulder', 'coffin', 'table', 'lever', 'ramp']
 
 def showcase_map():
-    """A 40x30 map file: a row of rooms, one per terrain (indexes 1..37 and 39), a platform one level up with
+    """A 40x30 map file: a row of rooms, one per terrain (indexes 1..37 and 39..45), a platform one level up with
     stairs and a ramp, and every object on plain floor. Levels: 0 ground, 1 the platform, 2 headroom."""
     w, h = 40, 30
     cells = [0] * (w * h); elev = [0] * (w * h); obj = {}
     def put(x, y, t, e=0): cells[y * w + x] = t; elev[y * w + x] = e
-    for i, t in enumerate([*range(1, 38), 39]):
+    for i, t in enumerate([*range(1, 38), *range(39, 46)]):
         x0 = 1 + (i % 12) * 3; y0 = 1 + (i // 12) * 3
         for y in range(y0, y0 + 2):
             for x in range(x0, x0 + 2): put(x, y, t)
@@ -86,7 +86,9 @@ def main():
 
         # Low walls, then edit a blank map from the 3D view. Screen centre looks at the map centre.
         pg.click('#view3d-walls button[data-walls="cut"]')
-        pg.click('#new-map'); pg.click('#new-discard'); pg.wait_for_timeout(300); pg.click('#view3d-reset'); pg.wait_for_timeout(800)
+        pg.evaluate("""() => Promise.all([import('./src/map/model.js'), import('./src/ui/map-edits.js')])
+          .then(([m, e]) => e.replaceMap(m.createBlankMap(40, 30)))""")
+        pg.wait_for_timeout(300); pg.click('#view3d-reset'); pg.wait_for_timeout(800)
         box = pg.locator('#view3d-canvas').bounding_box()
         cx, cy = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
         m = saved(pg); before = sum(1 for c in m['cells'] if c)
