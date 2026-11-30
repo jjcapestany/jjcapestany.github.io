@@ -100,7 +100,7 @@ def main():
         m = saved(pg); rooms = sum(1 for c in m['cells'] if c)
         check('room drag in 3D fills a rectangle', rooms > 20, f'{rooms} open squares')
 
-        pg.click('#object-palette button >> nth=0'); pg.mouse.click(cx, cy); pg.wait_for_timeout(700)
+        pg.keyboard.press('o'); pg.click('#object-palette button >> nth=0'); pg.mouse.click(cx, cy); pg.wait_for_timeout(700)
         m = saved(pg); check('object stamp in 3D', len(m['obj']) == 1, m['obj'])
         pg.mouse.click(cx, cy, button='right'); pg.wait_for_timeout(700)
         m = saved(pg); check('right-click in 3D removes the object', len(m['obj']) == 0, m['obj'])

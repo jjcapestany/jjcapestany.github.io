@@ -34,7 +34,7 @@ async function saveViaArtifact(fileName, data) {
       return true;
     }
     if (error?.code === "rate_limited") {
-      showToast("A save is already waiting. Try again in a moment.");
+      showToast("Still saving. Try again in a moment.");
       return true;
     }
     return false;
@@ -82,7 +82,7 @@ function showManualSave(data, isImage) {
       createElement("h3", { textContent: "Map file" }),
       createElement("p", {
         className: "hint",
-        textContent: "Copy this text into a .json file to keep your map. Open loads it back.",
+        textContent: "Paste this into a .json file to keep your map. Use Open to load it again.",
       }),
       text,
       dialogButtons([

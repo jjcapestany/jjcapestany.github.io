@@ -73,7 +73,7 @@ export function askBeforeReplacing(heading, replace) {
     box.append(
       createElement("h3", { textContent: heading }),
       createElement("p", {
-        textContent: `What should happen to "${editor.map.title}"? Saving downloads it as a .json file you can Open later.`,
+        textContent: `Save "${editor.map.title}" first? Saving downloads a .json file you can open later.`,
       }),
       dialogButtons([
         button("new-cancel", "Cancel", closeDialog),
@@ -101,16 +101,12 @@ const newMap = () => askBeforeReplacing("Start a new map?", startBlankMap);
 
 function startBlankMap() {
   replaceMap(createBlankMap(NEW_MAP_SIZE.width, NEW_MAP_SIZE.height));
-  showToast("Blank map. Undo brings the old one back.");
+  showToast("New map. Press Undo to get the old one back.");
 }
 
 function tidy() {
   const changed = applyEdit(tidyEdges);
-  showToast(
-    changed
-      ? `Tidied ${changed} square${changed > 1 ? "s" : ""}. Undo puts them back.`
-      : "Edges already look tidy",
-  );
+  showToast(changed ? `Tidied ${changed} square${changed > 1 ? "s" : ""}` : "Nothing to tidy");
 }
 
 /** `saveSoon` autosaves without a full redraw while the user types the title. */
@@ -119,6 +115,11 @@ export function initMapControls(saveSoon) {
   byId("redo").onclick = redoEdit;
   byId("new-map").onclick = newMap;
   byId("resize-map").onclick = resize;
+  for (const id of ["map-width", "map-height"]) {
+    byId(id).onkeydown = (event) => {
+      if (event.key === "Enter") resize();
+    };
+  }
   byId("tidy-edges").onclick = tidy;
 
   bindUndoableText(

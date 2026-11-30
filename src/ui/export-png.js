@@ -49,15 +49,11 @@ export function exportPng() {
     };
     box.append(
       createElement("h3", { textContent: "Export PNG" }),
-      option(
-        "whole",
-        "Whole map",
-        "Every level from above: this level's floors, and the highest floor everywhere else.",
-      ),
+      option("whole", "Whole map", "All levels, seen from above."),
       option(
         "level",
         `Only this level (${levelLabel(map)})`,
-        "As the editor shows it: this level, with the floors just above and below it darker.",
+        "What you see in the editor, with other levels shaded.",
       ),
       dialogButtons([
         createElement("button", { textContent: "Cancel", onclick: closeDialog }),
@@ -98,6 +94,6 @@ function renderPng(scope, multiLevel) {
     const label = levelLabel(map).replace("−", "minus ").replace("+", "plus ");
     const level = multiLevel ? ` - level ${label}${scope === "level" ? " only" : ""}` : "";
     if (blob) offerFile(`${mapFileName(map)}${level}.png`, blob, true);
-    else showToast("Could not make the image");
+    else showToast("Couldn't create the image");
   }, "image/png");
 }

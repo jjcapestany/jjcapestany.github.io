@@ -71,7 +71,8 @@ a dot until this browser has opened its notes.
 ## Levels (`src/map/levels.js`, `level-view.js`, `carving.js`, `src/ui/levels-panel.js`) — this replaced the old per-square elevation
 - Minecraft-style: the map is a stack of 5 ft levels (max 16, and w·h·levels ≤ 600k). Every square of every level
   is ROCK (solid block), AIR (Open air, terrain 38: no floor, drops to the level below) or a floor terrain. Below
-  level 0 is solid; above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). New levels are rock.
+  level 0 is solid; above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). A level added below is rock; one added on top copies the level under it
+  as rock where that is rock (walls carry on up) and open air everywhere else (`addLevel`).
 - The user's rules: **edits only change the level being edited** (2D and 3D), and **levels are only created when the
   user adds them** (Add level on top / below). Nothing else may call `ensureLevel`.
 - The world is rock you carve: `paintSquare` paints the square *on the current level*. Floor on rock digs it out
@@ -139,6 +140,14 @@ a dot until this browser has opened its notes.
   `bindUndoableText`: undoable whole-map changes), palettes, `style-picker.js`, room key, dialogs, `files.js`
   (+ `downloads.js`, `export-png.js`), map controls, levels panel, screenshot overlay, auto-build panel.
   Any manual edit calls `finishAutoBuild()` first (`applyEdit` and `replaceMap` do).
+- Right panel follows the active tool, top to bottom: Build from a screenshot (only during an auto-build, which
+  hides the tool options), Levels (list, add/delete, a room-height summary that opens Map settings), Screenshot
+  (only when one is loaded), then tool options (`tool-panel.js`): heading, one-line hint, brush/Tidy edges row and
+  the `data-tools` groups (terrain palette with search, Recent row and folding groups; Height settings; objects;
+  room key with the Room number tool). Clicking a palette still switches tool. Per-map settings (size, room
+  height, indoors/outdoors, style) are in the Map settings dialog (`map-settings.js`, static markup in
+  `index.html` so the ids stay stable); the header has Map settings and Screenshot (upload) buttons.
+  Tests must select a tool (its shortcut) before clicking its options, and open Map settings before its controls.
 - Templates button (`src/ui/templates.js`): ready-made maps listed in `src/data/templates.js`, each a map file
   wrapped as `export default {...};` in `src/data/templates/` (Prettier skips that folder), loaded only when the
   dialog opens. Molten Chasm is the only one; descriptions read as a short generic adventure hook.

@@ -23,9 +23,7 @@ const brushTerrain = (tool) => (tool === "erase" ? ROCK : editor.terrain);
 
 /** The Height tool never adds levels: say so when it needed one. */
 function warnNoLevel(rise) {
-  showToast(
-    rise < 0 ? "No level below this one. Add one below first." : "No level above. Add one on top first.",
-  );
+  showToast(rise < 0 ? "No level below. Add one below first." : "No level above. Add one on top first.");
 }
 
 /** The edit a brush stroke makes at each square it passes, or null if the tool isn't a brush. */

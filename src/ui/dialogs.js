@@ -11,7 +11,8 @@ import { byId, createElement } from "./dom.js";
 const overlay = byId("dialog-overlay");
 const dialog = byId("dialog");
 
-export const isDialogOpen = () => !overlay.hidden;
+/** True while any dialog (this one or Map settings) is open. */
+export const isDialogOpen = () => Boolean(document.querySelector(".overlay:not([hidden])"));
 
 /** Opens the dialog; `build(dialogElement)` adds its contents. Focuses the first field or button. */
 export function openDialog(build) {
@@ -24,6 +25,12 @@ export function openDialog(build) {
 export function closeDialog() {
   overlay.hidden = true;
   dialog.textContent = "";
+}
+
+/** Escape: closes this dialog if open (it sits on top), else any other open one. */
+export function closeTopDialog() {
+  if (!overlay.hidden) return closeDialog();
+  for (const other of document.querySelectorAll(".overlay:not([hidden])")) other.hidden = true;
 }
 
 export const dialogButtons = (buttons) => createElement("div", { className: "row end" }, buttons);

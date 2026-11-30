@@ -20,6 +20,7 @@
           <img src="favicon.svg" alt="" width="26" height="26" /><span class="wordmark">Griddlemaps</span>
         </h1>
         <input id="map-title" aria-label="Map name" maxlength="80" />
+        <button id="map-settings" title="Size, style and room height">Map settings</button>
       </div>
       <div class="actions">
         <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
@@ -29,8 +30,11 @@
         <label class="button"
           >Open<input type="file" id="open-map" accept=".json,application/json" hidden
         /></label>
+        <label class="button" title="Build a map from a picture of one"
+          >Screenshot<input type="file" id="screenshot-input" accept="image/*" hidden
+        /></label>
         <button id="save-map">Save</button>
-        <button id="toggle-3d" title="Explore and edit the map in 3D">3D view</button>
+        <button id="toggle-3d" title="Walk around and edit in 3D">3D view</button>
         <button id="export-png" class="primary">Export PNG</button>
       </div>
     </header>
@@ -53,8 +57,7 @@
               <button data-camera="orbit">Orbit</button><button data-camera="walk">Walk</button>
             </div>
             <div class="segmented" id="view3d-walls">
-              <button data-walls="cut" title="Hide everything above the level you are on">
-                Cut away above</button
+              <button data-walls="cut" title="Hide everything above this level">Cut away above</button
               ><button data-walls="all">Show all</button>
             </div>
             <label class="check"><input type="checkbox" id="view3d-grid" /> Grid</label>
@@ -74,134 +77,111 @@
       </section>
 
       <aside class="panel">
-        <section>
+        <section id="autobuild-controls" hidden>
           <h2>
             Build from a screenshot
             <span class="info" tabindex="0" role="button" aria-label="About building from a screenshot"
               >i<span class="tip" role="tooltip"
-                >Upload or drop a map picture (crop out any menus first). Set Squares so the grid lines up,
-                then press Done. Floors missing? Raise Floors or try another "Find floors by".</span
+                >Move Squares until the grid matches the picture. Missing floors? Raise Floors or try another
+                method. Press Done to keep the map.</span
               ></span
             >
           </h2>
-          <label class="button wide"
-            >Upload screenshot<input type="file" id="screenshot-input" accept="image/*" hidden
+          <label class="slider"
+            ><span>Squares <b id="auto-columns-value"></b></span
+            ><input type="range" id="auto-columns" min="16" max="150" step="1"
           /></label>
-          <button id="rebuild-map" class="full-width" hidden>Rebuild map from screenshot</button>
-
-          <div id="autobuild-controls" hidden>
-            <label class="slider"
-              ><span>Squares <b id="auto-columns-value"></b></span
-              ><input type="range" id="auto-columns" min="16" max="150" step="1"
-            /></label>
-            <div class="row">
-              <span>Find floors by</span>
-              <div class="segmented" id="auto-mode">
-                <button data-mode="parchment">Parchment</button>
-                <button data-mode="brightness">Brightness</button>
-                <button data-mode="colour">Colour</button>
-              </div>
-            </div>
-
-            <div id="parchment-controls">
-              <label class="slider"
-                ><span>Floors</span><input type="range" id="auto-floors" min="0.4" max="1.6" step="0.05"
-              /></label>
-              <label class="slider"
-                ><span>Dark areas</span><input type="range" id="auto-dark" min="0" max="1" step="0.02"
-              /></label>
-              <div class="row">
-                <label
-                  >Dark areas are
-                  <select id="auto-dark-terrain">
-                    <option value="3">Lava</option>
-                    <option value="0">Wall</option>
-                    <option value="4">Pit</option>
-                    <option value="2">Water</option>
-                    <option value="23">Shallow water</option>
-                    <option value="6">Deep water</option>
-                    <option value="25">Mud</option>
-                    <option value="26">Cooled lava</option>
-                    <option value="29">Blood</option>
-                    <option value="17">Green lava</option>
-                    <option value="39">Blue lava</option>
-                    <option value="16">Slime</option>
-                    <option value="15">Swamp</option>
-                    <option value="18">Void</option>
-                    <option value="7">Ice</option>
-                  </select>
-                </label>
-              </div>
-              <label class="check"
-                ><input type="checkbox" id="auto-main-area" /> Main area only (skips titles and art)</label
-              >
-              <label class="check"
-                ><input type="checkbox" id="auto-tint" /> Tinted floors become terrain</label
-              >
-              <div id="tint-controls" class="row">
-                <label
-                  >Blue
-                  <select id="tint-blue"></select
-                ></label>
-                <label
-                  >Green
-                  <select id="tint-green"></select
-                ></label>
-                <label
-                  >Pink
-                  <select id="tint-pink"></select
-                ></label>
-              </div>
-            </div>
-
-            <div id="brightness-controls">
-              <label class="slider"
-                ><span>Cutoff</span><input type="range" id="auto-threshold" min="0" max="255" step="1"
-              /></label>
-              <label class="check"
-                ><input type="checkbox" id="auto-invert" /> Floors are darker than walls</label
-              >
-            </div>
-
-            <div id="colour-controls" hidden>
-              <div class="row">
-                <button id="pick-colour">Pick floor colour</button
-                ><span id="colour-swatch" class="colour-swatch"></span>
-              </div>
-              <label class="slider"
-                ><span>Match</span><input type="range" id="auto-tolerance" min="10" max="220" step="1"
-              /></label>
-            </div>
-
-            <label class="check" id="smooth-row"
-              ><input type="checkbox" id="auto-smooth" /> Smooth jagged edges</label
-            >
-            <label class="slider"
-              ><span>Specks <b id="auto-min-region-value"></b></span
-              ><input type="range" id="auto-min-region" min="0" max="40" step="1"
-            /></label>
-            <label class="check" id="liquids-row"
-              ><input type="checkbox" id="auto-liquids" /> Find water and lava</label
-            >
-            <label class="check"><input type="checkbox" id="auto-style" /> Pick a map style to match</label>
-            <p class="hint" id="auto-style-reason"></p>
-            <div class="row end">
-              <button id="auto-cancel">Cancel</button><button id="auto-done" class="primary">Done</button>
+          <div class="row">
+            <span>Find floors by</span>
+            <div class="segmented" id="auto-mode">
+              <button data-mode="parchment">Parchment</button>
+              <button data-mode="brightness">Brightness</button>
+              <button data-mode="colour">Colour</button>
             </div>
           </div>
 
-          <div id="screenshot-controls" hidden>
-            <label class="check"><input type="checkbox" id="screenshot-visible" /> Show screenshot</label>
+          <div id="parchment-controls">
             <label class="slider"
-              >Opacity <input type="range" id="screenshot-opacity" min="0.05" max="1" step="0.05"
+              ><span>Floors</span><input type="range" id="auto-floors" min="0.4" max="1.6" step="0.05"
             /></label>
             <label class="slider"
-              >Scale <input type="range" id="screenshot-scale" min="-4" max="3" step="0.01"
+              ><span>Dark areas</span><input type="range" id="auto-dark" min="0" max="1" step="0.02"
             /></label>
             <div class="row">
-              <button id="screenshot-fit">Fit width</button><button id="screenshot-move">Move</button
-              ><button id="screenshot-remove">Remove</button>
+              <label
+                >Dark areas are
+                <select id="auto-dark-terrain">
+                  <option value="3">Lava</option>
+                  <option value="0">Wall</option>
+                  <option value="4">Pit</option>
+                  <option value="2">Water</option>
+                  <option value="23">Shallow water</option>
+                  <option value="6">Deep water</option>
+                  <option value="25">Mud</option>
+                  <option value="26">Cooled lava</option>
+                  <option value="29">Blood</option>
+                  <option value="17">Green lava</option>
+                  <option value="39">Blue lava</option>
+                  <option value="16">Slime</option>
+                  <option value="15">Swamp</option>
+                  <option value="18">Void</option>
+                  <option value="7">Ice</option>
+                </select>
+              </label>
             </div>
+            <label class="check"
+              ><input type="checkbox" id="auto-main-area" /> Main area only (skips titles and art)</label
+            >
+            <label class="check"><input type="checkbox" id="auto-tint" /> Tinted floors become terrain</label>
+            <div id="tint-controls" class="row">
+              <label
+                >Blue
+                <select id="tint-blue"></select
+              ></label>
+              <label
+                >Green
+                <select id="tint-green"></select
+              ></label>
+              <label
+                >Pink
+                <select id="tint-pink"></select
+              ></label>
+            </div>
+          </div>
+
+          <div id="brightness-controls">
+            <label class="slider"
+              ><span>Cutoff</span><input type="range" id="auto-threshold" min="0" max="255" step="1"
+            /></label>
+            <label class="check"
+              ><input type="checkbox" id="auto-invert" /> Floors are darker than walls</label
+            >
+          </div>
+
+          <div id="colour-controls" hidden>
+            <div class="row">
+              <button id="pick-colour">Pick floor colour</button
+              ><span id="colour-swatch" class="colour-swatch"></span>
+            </div>
+            <label class="slider"
+              ><span>Match</span><input type="range" id="auto-tolerance" min="10" max="220" step="1"
+            /></label>
+          </div>
+
+          <label class="check" id="smooth-row"
+            ><input type="checkbox" id="auto-smooth" /> Smooth jagged edges</label
+          >
+          <label class="slider"
+            ><span>Specks <b id="auto-min-region-value"></b></span
+            ><input type="range" id="auto-min-region" min="0" max="40" step="1"
+          /></label>
+          <label class="check" id="liquids-row"
+            ><input type="checkbox" id="auto-liquids" /> Find water and lava</label
+          >
+          <label class="check"><input type="checkbox" id="auto-style" /> Pick a map style to match</label>
+          <p class="hint" id="auto-style-reason"></p>
+          <div class="row end">
+            <button id="auto-cancel">Cancel</button><button id="auto-done" class="primary">Done</button>
           </div>
         </section>
 
@@ -210,113 +190,110 @@
             Levels
             <span class="info" tabindex="0" role="button" aria-label="About levels"
               >i<span class="tip" role="tooltip"
-                >Each level is 5 ft. Painting floor digs out a room this tall; lower floors show through open
-                air, and ledges below the room height show raised. Page Up / Page Down switch levels.</span
+                >Each level is 5 ft tall. Floor painted into rock clears space above it, up to the room
+                height. Page Up and Page Down switch levels.</span
               ></span
             >
           </h2>
           <div class="floor-list" id="level-list"></div>
           <div class="row">
-            <button id="level-add-above">Add level on top</button
-            ><button id="level-add-below">Add below</button><button id="level-delete">Delete</button>
+            <button id="level-add-above">Add on top</button><button id="level-add-below">Add below</button
+            ><button id="level-delete">Delete</button>
           </div>
-          <div class="row">
-            <span>Rooms are</span>
-            <div class="segmented" id="room-height">
-              <button data-height="1">5</button><button data-height="2">10</button
-              ><button data-height="3">15</button><button data-height="4">20</button
-              ><button data-height="6">30</button><button data-height="8">40 ft</button>
-            </div>
-          </div>
-          <div class="row">
-            <span>Above the top</span>
-            <div class="segmented" id="map-top">
-              <button data-top="indoors">Indoors</button><button data-top="outdoors">Outdoors</button>
-            </div>
-          </div>
+          <button class="link" id="level-settings-link" title="Change in Map settings"></button>
         </section>
 
-        <section>
-          <h2>
-            Terrain
-            <span class="info" tabindex="0" role="button" aria-label="About terrain"
-              >i<span class="tip" role="tooltip"
-                >Brush size 1–3 (keys 1–3). Tidy edges evens out one-square bumps along walls and skips
-                squares with objects.</span
-              ></span
-            >
-          </h2>
-          <div id="terrain-palette"></div>
+        <section id="screenshot-controls" hidden>
+          <h2>Screenshot</h2>
+          <label class="check"><input type="checkbox" id="screenshot-visible" /> Show screenshot</label>
+          <label class="slider"
+            >Opacity <input type="range" id="screenshot-opacity" min="0.05" max="1" step="0.05"
+          /></label>
+          <label class="slider"
+            >Scale <input type="range" id="screenshot-scale" min="-4" max="3" step="0.01"
+          /></label>
           <div class="row">
-            <span>Brush</span>
-            <div class="segmented" id="brush-size">
-              <button data-size="1">1</button><button data-size="2">2</button><button data-size="3">3</button>
+            <button id="screenshot-fit">Fit width</button><button id="screenshot-move">Move</button
+            ><button id="screenshot-remove">Remove</button>
+          </div>
+          <button id="rebuild-map" class="full-width" hidden>Rebuild map from screenshot</button>
+        </section>
+
+        <section id="tool-options">
+          <h2><span id="tool-title"></span><kbd id="tool-key"></kbd></h2>
+          <p class="hint tool-hint" id="tool-hint"></p>
+          <div class="row" id="brush-row">
+            <div class="brush-group" id="brush-group">
+              <span>Brush</span>
+              <div class="segmented" id="brush-size">
+                <button data-size="1">1</button><button data-size="2">2</button
+                ><button data-size="3">3</button>
+              </div>
             </div>
+            <button id="tidy-edges" title="Smooth out one-square bumps along walls">Tidy edges</button>
           </div>
-          <div class="row"><button id="tidy-edges">Tidy edges</button></div>
-        </section>
-
-        <section>
-          <h2>
-            Height
-            <span class="info" tabindex="0" role="button" aria-label="About the Height tool"
-              >i<span class="tip" role="tooltip" id="height-info"></span
-            ></span>
-          </h2>
-          <div class="row">
-            <span>Move floor to</span>
-            <div class="segmented" id="height-rise">
-              <button data-rise="-2">−10</button><button data-rise="-1">−5</button
-              ><button data-rise="0">this level</button><button data-rise="1">+5</button
-              ><button data-rise="2">+10 ft</button>
+          <div data-tools="paint rect line fill">
+            <input
+              type="search"
+              id="terrain-search"
+              class="palette-search"
+              placeholder="Find terrain"
+              aria-label="Find terrain"
+            />
+            <div id="terrain-palette"></div>
+          </div>
+          <div data-tools="elev">
+            <div class="row">
+              <span>Move floor to</span>
+              <div class="segmented" id="height-rise">
+                <button data-rise="-2">−10</button><button data-rise="-1">−5</button
+                ><button data-rise="0">this level</button><button data-rise="1">+5</button
+                ><button data-rise="2">+10 ft</button>
+              </div>
             </div>
-          </div>
-          <div class="row">
-            <span>Mode</span>
-            <div class="segmented" id="height-mode">
-              <button data-mode="paint">Paint</button><button data-mode="fill">Fill area</button>
+            <div class="row">
+              <span>Mode</span>
+              <div class="segmented" id="height-mode">
+                <button data-mode="paint">Paint</button><button data-mode="fill">Fill area</button>
+              </div>
             </div>
+            <p class="hint" id="height-hint"></p>
           </div>
-          <p class="hint" id="height-hint"></p>
-        </section>
-
-        <section>
-          <h2>
-            Objects
-            <span class="info" tabindex="0" role="button" aria-label="About objects"
-              >i<span class="tip" role="tooltip"
-                >Click an object again to rotate it 90°. Right-click removes it.</span
-              ></span
-            >
-          </h2>
-          <div class="palette" id="object-palette"></div>
-        </section>
-
-        <section>
-          <h2>Room key</h2>
-          <div id="room-key"></div>
-        </section>
-
-        <section>
-          <h2>
-            Map
-            <span class="info" tabindex="0" role="button" aria-label="About the map"
-              >i<span class="tip" role="tooltip"
-                >1 square = 5 ft. Space-drag to pan, scroll to zoom, 1–3 for brush size.</span
-              ></span
-            >
-          </h2>
-          <h2 class="subheading">Style</h2>
-          <div id="style-picker"></div>
-          <div class="row">
-            <label>W <input type="number" id="map-width" min="8" max="150" /></label>
-            <label>H <input type="number" id="map-height" min="8" max="150" /></label>
-            <button id="resize-map">Resize</button>
-          </div>
+          <div data-tools="stamp"><div class="palette" id="object-palette"></div></div>
+          <div data-tools="num"><div id="room-key"></div></div>
         </section>
       </aside>
     </main>
 
+    <div class="overlay" id="settings-overlay" hidden>
+      <div class="dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="dialog-head">
+          <h3 id="settings-title">Map settings</h3>
+          <button id="settings-done" class="primary">Done</button>
+        </div>
+        <div class="settings-grid">
+          <span>Size</span>
+          <div class="row">
+            <label>W <input type="number" id="map-width" min="8" max="150" /></label>
+            <label>H <input type="number" id="map-height" min="8" max="150" /></label>
+            <button id="resize-map">Resize</button>
+            <span class="hint">squares, 5 ft each</span>
+          </div>
+          <span>Rooms are</span>
+          <div class="segmented" id="room-height">
+            <button data-height="1">5</button><button data-height="2">10</button
+            ><button data-height="3">15</button><button data-height="4">20</button
+            ><button data-height="6">30</button><button data-height="8">40 ft</button>
+          </div>
+          <span>Above the top</span>
+          <div class="segmented" id="map-top">
+            <button data-top="indoors">Indoors</button><button data-top="outdoors">Outdoors</button>
+          </div>
+        </div>
+        <h4>Style</h4>
+        <div id="style-picker"></div>
+      </div>
+    </div>
     <div class="overlay" id="dialog-overlay" hidden>
       <div class="dialog" id="dialog" role="dialog" aria-modal="true"></div>
     </div>

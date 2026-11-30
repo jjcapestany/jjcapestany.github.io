@@ -45,10 +45,12 @@ const BRUSH_TOOLS = ["paint", "erase", "line"];
 /** Tools where dragging moves the view or screenshot instead of editing. */
 export const isNavigationTool = (tool) => tool === "pan" || tool === "image";
 
+/** True when the active tool paints with the brush size. */
+export const usesBrush = () =>
+  BRUSH_TOOLS.includes(editor.tool) || (editor.tool === "elev" && editor.heightMode === "paint");
+
 export function hoverSize() {
-  const usesBrush =
-    BRUSH_TOOLS.includes(editor.tool) || (editor.tool === "elev" && editor.heightMode === "paint");
-  return usesBrush ? editor.brush : 1;
+  return usesBrush() ? editor.brush : 1;
 }
 
 /** Squares a room or corridor drag would fill. */

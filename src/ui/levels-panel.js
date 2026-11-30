@@ -1,7 +1,6 @@
 /**
- * The Levels panel (switch, add and delete 5 ft levels; room height; indoors/outdoors) and the
- * Height tool controls. See src/map/levels.js for the model
- * and src/map/carving.js for the Height tool.
+ * The Levels panel (switch, add and delete 5 ft levels) and the room height and indoors/outdoors
+ * settings (in the Map settings dialog). See src/map/levels.js for the model.
  */
 import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
@@ -14,12 +13,11 @@ import {
   addLevel,
   removeLevel,
   maxLevelsFor,
-  formatRise,
 } from "../map/levels.js";
 import { byId, createElement, showToast, setActiveButtons } from "./dom.js";
 import { openDialog, closeDialog, dialogButtons } from "./dialogs.js";
 import { finishAutoBuild } from "./autobuild-panel.js";
-import { setTool } from "./tools.js";
+import { openMapSettings } from "./map-settings.js";
 import { applyEdit } from "./map-edits.js";
 
 /** Switches to level z (not an undo step: undo brings you back to where an edit was made). */
@@ -34,8 +32,8 @@ export function stepLevel(direction) {
   if (target < 0 || target >= levelCount(editor.map)) {
     showToast(
       direction > 0
-        ? "Top level. Add one on top to go higher."
-        : "Bottom level. Add one below to dig deeper.",
+        ? "Already at the top. Add a level to go higher."
+        : "Already at the bottom. Add a level below to go deeper.",
     );
     return;
   }
@@ -52,11 +50,15 @@ function edit(change, message) {
 
 function add(below) {
   if (levelCount(editor.map) >= maxLevelsFor(editor.map)) {
-    showToast(`This map can have up to ${maxLevelsFor(editor.map)} levels`);
+    showToast(`This map can have at most ${maxLevelsFor(editor.map)} levels`);
     return;
   }
   if (edit((map) => addLevel(map, below)))
-    showToast(`Added level ${levelLabel(editor.map)}. It starts as solid rock.`);
+    showToast(
+      below
+        ? `Added level ${levelLabel(editor.map)} (solid rock)`
+        : `Added level ${levelLabel(editor.map)} (open air)`,
+    );
 }
 
 function remove() {
@@ -65,10 +67,7 @@ function remove() {
   const label = levelLabel(map);
   const doRemove = () => {
     closeDialog();
-    edit(
-      (m) => removeLevel(m),
-      `Deleted level ${label}. Everything above dropped 5 ft. Undo brings it back.`,
-    );
+    edit((m) => removeLevel(m), `Deleted level ${label}. Levels above moved down 5 ft.`);
   };
   if (!floorSquares(map, map.level)) return doRemove();
   openDialog((box) =>
@@ -76,7 +75,8 @@ function remove() {
       createElement("h3", { textContent: `Delete level ${label}?` }),
       createElement("p", {
         className: "hint",
-        textContent: "Its floors and objects go, and every level above drops 5 ft. Undo brings it back.",
+        textContent:
+          "Its floors and objects will be removed, and the levels above move down 5 ft. You can undo this.",
       }),
       dialogButtons([
         createElement("button", { textContent: "Cancel", onclick: closeDialog }),
@@ -116,28 +116,14 @@ export function syncLevelControls() {
   setActiveButtons(byId("room-height"), (button) => Number(button.dataset.height) === map.roomHeight);
   setActiveButtons(byId("map-top"), (button) => button.dataset.top === map.top);
 
-  const { heightRise: rise, heightMode: mode } = editor;
-  setActiveButtons(byId("height-rise"), (button) => Number(button.dataset.rise) === rise);
-  setActiveButtons(byId("height-mode"), (button) => button.dataset.mode === mode);
-  const target = rise ? `${formatRise(rise)} from this level` : "this level";
-  const action = mode === "paint" ? "Paint floors to move them" : "Click an area to move it";
-  byId("height-info").textContent =
-    `Height tool (V). ${action} to ${target}. Put Stairs or a Ramp next to a 5 ft step to climb it.`;
-  // The one live warning stays visible; the rest is behind the "i".
-  const hint = byId("height-hint");
-  hint.hidden = rise < map.roomHeight;
-  hint.textContent = "Above the room height: moved floors here will show as wall.";
-}
-
-function useHeightTool() {
-  if (editor.tool === "elev") emit("tool");
-  else setTool("elev");
+  byId("level-settings-link").textContent = `Rooms ${map.roomHeight * 5} ft tall, ${map.top}`;
 }
 
 export function initLevelsPanel() {
   byId("level-add-above").onclick = () => add(false);
   byId("level-add-below").onclick = () => add(true);
   byId("level-delete").onclick = remove;
+  byId("level-settings-link").onclick = openMapSettings;
   for (const button of byId("room-height").children) {
     button.onclick = () => {
       const height = Number(button.dataset.height);
@@ -160,20 +146,8 @@ export function initLevelsPanel() {
             map.top = top;
             return true;
           },
-          top === "indoors" ? "A ceiling closes the top level" : "The top level is open to the sky",
+          top === "indoors" ? "Top level has a ceiling" : "Top level is open to the sky",
         );
-    };
-  }
-  for (const button of byId("height-rise").children) {
-    button.onclick = () => {
-      editor.heightRise = Number(button.dataset.rise);
-      useHeightTool();
-    };
-  }
-  for (const button of byId("height-mode").children) {
-    button.onclick = () => {
-      editor.heightMode = button.dataset.mode;
-      useHeightTool();
     };
   }
 }

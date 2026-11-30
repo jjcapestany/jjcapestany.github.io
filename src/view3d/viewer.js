@@ -48,7 +48,7 @@ import { canvas, keys, initInput3d, setHover } from "./input3d.js";
 import { overlay, updateOverlay } from "./overlay3d.js";
 
 const HELP = {
-  walk: "WASD or arrows to walk, Shift to run\nRight-drag to look\nTools edit the level you are on",
+  walk: "WASD or arrows to walk, Shift to run\nRight-drag to look\nTools edit the level you're on",
   orbit:
     "Right-drag to turn\nMiddle-drag to pan\nScroll to zoom\nWASD to move\nPage Up/Down change level\nRight-click removes an object",
 };
@@ -125,7 +125,7 @@ function setCameraMode(mode) {
     if (session.dirty) rebuild();
     const spot = nearestOpen(orbit.target.x, orbit.target.z, editor.map.level);
     if (!spot) {
-      showToast("Open up some floor on this level to walk on first");
+      showToast("Add some floor on this level first");
       mode = "orbit";
     } else {
       standWalkerAt(...spot);

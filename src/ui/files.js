@@ -23,14 +23,12 @@ export function openMapJson(text) {
   }
   const map = readMapFile(data);
   if (!map) {
-    showToast("That file isn't a map from this tool");
+    showToast("That file isn't a Griddlemaps map");
     return;
   }
   replaceMap(map);
   showToast(
-    isNewerFile(data)
-      ? "Map opened. It was saved by a newer version, so some parts may be missing."
-      : "Map opened",
+    isNewerFile(data) ? "Opened, but it's from a newer version, so some parts may be missing." : "Map opened",
   );
 }
 

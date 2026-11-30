@@ -130,7 +130,7 @@ function onPointerDown(event) {
   if (event.button !== MOUSE.left) return;
   const { tool } = editor;
   if (tool === "image") return showToast("Move the screenshot in the 2D map");
-  if (tool === "num" || tool === "text") return showToast("Room numbers and labels are placed in the 2D map");
+  if (tool === "num" || tool === "text") return showToast("Add room numbers and labels in the 2D map");
   const at = cellAtPointer(event.clientX, event.clientY);
   if (at) startEdit(at);
 }

@@ -14,7 +14,7 @@ export function renderRoomKey(saveSoon) {
     container.append(
       createElement("p", {
         className: "hint",
-        textContent: "Tag rooms with the Room number tool (N), then write what happens in each one here.",
+        textContent: "No rooms numbered yet.",
       }),
     );
     return;

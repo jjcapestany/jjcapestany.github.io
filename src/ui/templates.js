@@ -46,11 +46,11 @@ function useTemplate(template) {
     // A fresh copy each time, so picking the same template again starts over.
     const map = await loadTemplate(template);
     if (!map) {
-      showToast("That template could not be loaded");
+      showToast("Couldn't load that template");
       return;
     }
     replaceMap(map);
-    showToast(`Opened the ${template.name} template. Undo brings the old map back.`);
+    showToast(`Opened ${template.name}. Press Undo to get your old map back.`);
   });
 }
 
@@ -76,12 +76,12 @@ async function openTemplates() {
       );
     });
     if (!list.childElementCount)
-      list.append(createElement("p", { textContent: "No templates could be loaded." }));
+      list.append(createElement("p", { textContent: "Couldn't load the templates." }));
     box.append(
       createElement("h3", { textContent: "Templates" }),
       createElement("p", {
         className: "hint",
-        textContent: "Start from a ready-made map and make it your own.",
+        textContent: "Pick a map to start from.",
       }),
       list,
       dialogButtons([createElement("button", { textContent: "Cancel", onclick: closeDialog })]),

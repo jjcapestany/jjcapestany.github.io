@@ -163,20 +163,21 @@ function startPickingColour() {
   session.pickingColour = true;
   showScreenshot();
   syncControls();
-  showToast("Click a floor area on the map to pick its colour");
+  showToast("Click a floor on the map to use its colour");
 }
 
 export async function openScreenshotFile(file) {
   const dataUrl = await readFileAsDataUrl(file);
   const { stored } = await loadScreenshot(dataUrl, { isNew: true });
-  if (!stored) showToast("Screenshot loaded, but it is too large to keep after a reload");
+  if (!stored) showToast("Screenshot is too big to keep after a reload");
   startAutoBuild();
-  showToast("Built a map from your screenshot. Adjust it in the panel, then press Done.");
+  showToast("Map built. Adjust it on the right, then press Done.");
 }
 
 export function syncControls() {
   byId("rebuild-map").hidden = !reference.image || session.active;
   byId("autobuild-controls").hidden = !session.active;
+  byId("tool-options").hidden = session.active;
   if (!session.active) return;
 
   const { mode } = settings;
@@ -215,8 +216,8 @@ export function syncControls() {
   reason.hidden = !session.autoStyle;
   const styleName = MAP_STYLE_NAMES[editor.map.style] || editor.map.style;
   reason.textContent = session.styleReason
-    ? `Style: ${styleName} because ${session.styleReason}.`
-    : `Style: ${styleName} (nothing to match, kept as is).`;
+    ? `Style: ${styleName} (${session.styleReason})`
+    : `Style: ${styleName} (unchanged)`;
 }
 
 /** Binds an input so changing it updates a setting and rebuilds. */
@@ -254,7 +255,7 @@ export function initAutobuildPanel() {
   byId("rebuild-map").onclick = startAutoBuild;
   byId("auto-done").onclick = () => {
     finishAutoBuild();
-    showToast("Map kept. Add doors, stairs and room numbers next.");
+    showToast("Map kept. Next, add doors, stairs and room numbers.");
   };
   byId("auto-cancel").onclick = () => endAutoBuild(false);
   byId("pick-colour").onclick = startPickingColour;

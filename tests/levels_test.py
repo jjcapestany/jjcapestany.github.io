@@ -86,7 +86,7 @@ def main():
         check('undo brings the room square back', ev(pg, "return T.column(8, 7)") == [FLOOR, AIR])
 
         # --- Room height: 15 ft rooms carve as far as the levels go; levels are only added by hand.
-        pg.click('#room-height button[data-height="3"]'); pg.evaluate("document.activeElement.blur()")
+        pg.click('#map-settings'); pg.click('#room-height button[data-height="3"]'); pg.click('#settings-done'); pg.evaluate("document.activeElement.blur()")
         pg.keyboard.press('p'); pg.keyboard.press('1'); pg.mouse.click(*canvas_point(pg, 20, 7)); pg.wait_for_timeout(200)
         col = ev(pg, "return T.column(20, 7)")
         check('taller rooms never add levels by themselves', col == [FLOOR, AIR], col)
@@ -97,7 +97,7 @@ def main():
         check('with a level added on top, 15 ft rooms carve three levels', col == [FLOOR, AIR, AIR], col)
         pg.click('#undo'); pg.click('#undo'); pg.click('#undo'); pg.wait_for_timeout(200)
         check('undo removes the added level', ev(pg, "return T.map().levels.length") == 2)
-        pg.click('#room-height button[data-height="2"]'); pg.evaluate("document.activeElement.blur()")
+        pg.click('#map-settings'); pg.click('#room-height button[data-height="2"]'); pg.click('#settings-done'); pg.evaluate("document.activeElement.blur()")
 
         # --- Height tool: raise part of the room 5 ft, lower another part 5 ft.
         pg.keyboard.press('v'); pg.click('#height-rise button[data-rise="1"]'); pg.evaluate("document.activeElement.blur()")
@@ -134,7 +134,7 @@ def main():
         pg.keyboard.press('n'); pg.mouse.click(*canvas_point(pg, 9, 8)); pg.wait_for_timeout(200)
         where = ev(pg, "return [Object.keys(T.levels.layerOf(T.map(), 0).obj), Object.keys(T.map().obj)]")
         check('a room number goes on the current level, even over a drop', where == [[], ['9,8']], where)
-        pg.click('#object-palette button >> nth=0'); pg.mouse.click(*canvas_point(pg, 10, 8)); pg.wait_for_timeout(200)
+        pg.keyboard.press('o'); pg.click('#object-palette button >> nth=0'); pg.mouse.click(*canvas_point(pg, 10, 8)); pg.wait_for_timeout(200)
         m = ev(pg, "return [T.column(10, 8), Object.keys(T.levels.layerOf(T.map(), 0).obj), Object.keys(T.map().obj)]")
         check('an object over a drop goes on the current level, on a new floor there',
               m[0][:2] == [FLOOR, FLOOR] and m[1] == [] and '10,8' in m[2], m)
@@ -169,8 +169,10 @@ def main():
         # --- Add and delete levels.
         n = ev(pg, "return T.map().levels.length")
         pg.click('#level-add-above'); pg.wait_for_timeout(200)
-        m = ev(pg, "const m = T.map(); return [m.levels.length, m.level, T.levels.floorSquares(m, m.level)]")
-        check('add a level on top (solid rock) and go there', m == [n + 1, n, 0], m)
+        m = ev(pg, """const m = T.map(); const under = T.levels.layerOf(m, m.level - 1).cells;
+          const fits = m.cells.every((t, i) => (under[i] === ROCK_ ? t === ROCK_ : t === AIR_));
+          return [m.levels.length, m.level, T.levels.floorSquares(m, m.level), fits]""".replace('ROCK_', str(ROCK)).replace('AIR_', str(AIR)))
+        check('add a level on top (open air over open squares, rock over rock) and go there', m == [n + 1, n, 0, True], m)
         pg.click('#level-delete'); pg.wait_for_timeout(200)
         check('delete an empty level', ev(pg, "return T.map().levels.length") == n)
 
@@ -291,7 +293,7 @@ def main():
         ev(pg, "const v = await import('./src/view3d/viewer.js'); v.placeWalker(11.5, 5.5, 0, 1.2)")
         pg.wait_for_timeout(600)
         roof = shot3d(pg, 'levels-look-up-indoors.png')
-        pg.click('#map-top button[data-top="outdoors"]'); pg.wait_for_timeout(900)
+        pg.click('#map-settings'); pg.click('#map-top button[data-top="outdoors"]'); pg.click('#settings-done'); pg.wait_for_timeout(900)
         ev(pg, "const v = await import('./src/view3d/viewer.js'); v.placeWalker(11.5, 5.5, 0, 1.2)")
         pg.wait_for_timeout(600)
         sky = shot3d(pg, 'levels-look-up-outdoors.png')

@@ -80,7 +80,7 @@ with serve() as url, sync_playwright() as p:
     pg.click('#level-add-below'); pg.wait_for_timeout(100); pg.evaluate("document.activeElement.blur()")
     pg.keyboard.press('PageUp'); pg.wait_for_timeout(100)
     pg.keyboard.press('r'); drag((2, 2), (12, 9))
-    pg.keyboard.press('1'); pg.click('#height-rise button[data-rise="1"]'); drag((3, 3), (6, 3)); pg.wait_for_timeout(300)
+    pg.keyboard.press('1'); pg.keyboard.press('v'); pg.click('#height-rise button[data-rise="1"]'); drag((3, 3), (6, 3)); pg.wait_for_timeout(300)
     E = rises()
     check('paint raises the brushed squares', (E[3, 3:7] == 1).all() and E.sum() == 4, f"sum={E.sum()}")
     pg.click('#height-mode button[data-mode="fill"]'); pg.click('#height-rise button[data-rise="-1"]')
@@ -101,8 +101,10 @@ with serve() as url, sync_playwright() as p:
 
     if SHOTS:
         os.makedirs(SHOTS, exist_ok=True)
+        pg.keyboard.press('o')
         for sty in ['Old-school blue', 'Printer ink', 'Torchlight', 'Molten']:
-            pg.click(f'#style-picker button[title^="{sty}"]'); pg.wait_for_timeout(200)
+            pg.click('#map-settings'); pg.click(f'#style-picker button[title^="{sty}"]'); pg.click('#settings-done')
+            pg.wait_for_timeout(200)
             pg.locator('#object-palette').screenshot(path=os.path.join(SHOTS, f'objs-{sty.replace(" ", "-")}.png'))
     check('no page errors', not errs, errs)
     b.close()

@@ -11,7 +11,9 @@ import { initTools, setTool, setBrush } from "./ui/tools.js";
 import { initCanvasView, requestRedraw } from "./ui/canvas-view.js";
 import { invalidateMapImage } from "./ui/map-image.js";
 import { updateStatus } from "./ui/status-bar.js";
-import { renderPalettes } from "./ui/palettes.js";
+import { renderPalettes, syncPaletteSelection, initPalettes } from "./ui/palettes.js";
+import { initToolPanel, syncToolPanel } from "./ui/tool-panel.js";
+import { initMapSettings } from "./ui/map-settings.js";
 import { renderStylePicker } from "./ui/style-picker.js";
 import { renderRoomKey } from "./ui/room-key.js";
 import { initDialogs } from "./ui/dialogs.js";
@@ -47,12 +49,13 @@ on("map", () => {
   refreshStyleDependentUi();
   syncAutobuildControls();
   syncLevelControls();
+  syncToolPanel();
   updateStatus();
 });
 on("history", syncUndoButtons);
 on("tool", () => {
-  renderPalettes();
-  syncLevelControls();
+  syncPaletteSelection();
+  syncToolPanel();
   requestRedraw();
 });
 
@@ -68,6 +71,9 @@ initAutobuildPanel();
 initPointer();
 initViewSwitch();
 initLevelsPanel();
+initToolPanel();
+initPalettes();
+initMapSettings();
 
 syncMapControls();
 syncUndoButtons();

@@ -20,7 +20,7 @@ export function pickStyle({ cells, fallback }) {
   }
   const [best] = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
   if (best && counts[best] >= Math.max(4, open * DOMINANT_SHARE)) {
-    return { style: best, reason: `the map has a lot of ${TERRAIN_STYLE_REASONS[best]}` };
+    return { style: best, reason: `lots of ${TERRAIN_STYLE_REASONS[best]}` };
   }
   return { style: fallback, reason: "" };
 }

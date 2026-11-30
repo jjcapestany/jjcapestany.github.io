@@ -21,7 +21,7 @@ import { invalidateSquares } from "./map-image.js";
 import { updateStatus } from "./status-bar.js";
 import { setTool, setBrush, setSpaceHeld, shapeCells, toolForShortcut } from "./tools.js";
 import { brushStrokeFor, clickActionFor, isShapeTool, removeObjectAt } from "./tool-actions.js";
-import { isDialogOpen, closeDialog, showLabelDialog } from "./dialogs.js";
+import { isDialogOpen, closeTopDialog, showLabelDialog } from "./dialogs.js";
 import { finishAutoBuild, isPickingColour, pickFloorColour } from "./autobuild-panel.js";
 import { saveScreenshotPlacement } from "./screenshot.js";
 import { undoEdit, redoEdit } from "./map-controls.js";
@@ -166,7 +166,7 @@ function onPointerUp(event) {
 
 function onKeyDown(event) {
   if (isDialogOpen()) {
-    if (event.key === "Escape") closeDialog();
+    if (event.key === "Escape") closeTopDialog();
     return;
   }
   if (event.target.matches("input,textarea,select")) return;
