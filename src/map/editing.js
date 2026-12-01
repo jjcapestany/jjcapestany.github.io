@@ -4,12 +4,12 @@
  * floor into rock also opens the room's headroom above it).
  */
 import { FLOOR, ROCK } from "../data/terrain.js";
-import { ROOM_NUMBER } from "../data/objects.js";
+import { ROOM_NUMBER, CLIMBING_OBJECTS } from "../data/objects.js";
 import { cellKey, inBounds } from "./squares.js";
-import { nextTurn } from "./orientation.js";
+import { nextTurn, upOf } from "./orientation.js";
 import { lineCells } from "./grid.js";
 import { cellAt, roomNumbers } from "./levels.js";
-import { surfaceAt, hasFloorHere } from "./level-view.js";
+import { surfaceAt, hasFloorHere, levelView } from "./level-view.js";
 import { paintSquare, setSurfaceRise } from "./carving.js";
 
 /** Most squares one fill changes (keeps a click on a huge open area responsive). */
@@ -124,7 +124,8 @@ export const objectsAt = (map) => map.obj;
 
 /**
  * Stamps an object on the current level. Stamping the same object again turns it 90° clockwise
- * (four times brings it back). Where this level has no floor (rock, or a drop to a lower level) a
+ * (four times brings it back). Stairs and ramps start going up to the north and
+ * turn their top to the next side when stamped again; nothing turns them on its own. Where this level has no floor (rock, or a drop to a lower level) a
  * floor is made first. Right-click removes objects.
  */
 export function stampObject(map, at, objectType) {
@@ -133,11 +134,13 @@ export function stampObject(map, at, objectType) {
   const obj = objectsAt(map);
   const key = cellKey(at.x, at.y);
   const existing = obj[key];
+  const climbing = CLIMBING_OBJECTS.has(objectType);
   if (existing && existing.t === objectType) {
-    existing.r = nextTurn(existing);
+    if (climbing) existing.up = (upOf(levelView(map), at.x, at.y, existing) + 1) % 4;
+    else existing.r = nextTurn(existing);
     return;
   }
-  obj[key] = { t: objectType, r: 0 };
+  obj[key] = climbing ? { t: objectType, r: 0, up: 0 } : { t: objectType, r: 0 };
 }
 
 /** Places the lowest unused room number (across all levels), or removes the number already there. */

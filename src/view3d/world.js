@@ -8,7 +8,7 @@
  */
 import { ROCK, AIR, FLOOR } from "../data/terrain.js";
 import { CLIMBING_OBJECTS } from "../data/objects.js";
-import { cellKey, elevationAt } from "../map/squares.js";
+import { cellKey } from "../map/squares.js";
 import { levelCount, layerOf, isFloorTerrain } from "../map/levels.js";
 import { levelView } from "../map/level-view.js";
 import { recipeFor, sinkOf, depthOf } from "./terrain-recipes.js";
@@ -42,9 +42,7 @@ function floorRecord(world, x, y, z, terrain) {
   const floor = { x, y, z, terrain, recipe, supported, surface, rim, liquid, climb: null };
   const item = world.layers[z].obj[cellKey(x, y)];
   if (item && CLIMBING_OBJECTS.has(item.t)) {
-    const view = world.viewOf(z);
-    const height = (vx, vy) => z + elevationAt(view, vx, vy);
-    floor.climb = { ...climbInfo(view, x, y, item, height), ramp: item.t === "ramp" };
+    floor.climb = { ...climbInfo(world.viewOf(z), x, y, item, z), ramp: item.t === "ramp" };
   }
   floor.walk = recipe.see ? z : rim;
   return floor;

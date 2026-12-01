@@ -210,6 +210,32 @@ def main():
             pg.click('#export-go')
         check('export names the level', dl.value.suggested_filename == 'Hall - level Ground.png', dl.value.suggested_filename)
 
+        # --- Stairs face where the user turns them, nothing else: north first, each stamp turns them once.
+        turns = ev(pg, """
+          T.state.editor.map = (await import('./src/map/model.js')).createBlankMap(12, 10);
+          const m = T.map(), E = T.editing, F = await import('./src/map/map-file.js');
+          E.paintCells(m, E.rectangleCells({x: 1, y: 1}, {x: 10, y: 8}), 1);
+          T.carving.setSurfaceRise(m, 6, 4, 1);           // a ledge east of the stairs: no auto turn
+          const ups = [];
+          for (let i = 0; i < 5; i++) { E.stampObject(m, {x: 5, y: 4}, 'stairs'); ups.push(m.obj['5,4'].up); }
+          E.paintCells(m, [[5, 3]], 0);                   // changing the squares around them doesn't turn them
+          const kept = m.obj['5,4'].up;
+          E.stampObject(m, {x: 2, y: 2}, 'ramp'); E.stampObject(m, {x: 2, y: 2}, 'ramp');
+          const back = F.readMapFile(JSON.parse(F.writeMapFile(m)));
+          const file = JSON.parse(F.writeMapFile(m)).levels[0].objects.find(o => o[2] === 'stairs');
+          // A 1.0 file (no "up") keeps the direction 1.0 gave it: here east, up the ledge.
+          const old = JSON.parse(F.writeMapFile(m)); old.levels[0].objects = [[5, 4, 'stairs']];
+          const opened = F.readMapFile(old);
+          const S = await import('./src/view3d/world.js');
+          const climb = S.createWorld(back, null).floorAt(5, 4, 0).climb;
+          return {ups, kept, ramp: back.obj['2,2'].up, stairs: back.obj['5,4'].up, file, old: opened.obj['5,4'].up, climb}""")
+        check('stairs start facing north and turn once per stamp', turns['ups'] == [0, 1, 2, 3, 0], turns['ups'])
+        check('stairs never turn on their own', turns['kept'] == 0, turns)
+        check('the facing is saved and opened again', turns['stairs'] == 0 and turns['ramp'] == 1
+              and turns['file'][4] == {'up': 'n'}, turns['file'])
+        check('a 1.0 file keeps the direction it had', turns['old'] == 1, turns['old'])
+        check('3D stairs climb one level towards their facing', turns['climb'] == {'eastWest': False, 'low': 0, 'high': 1, 'dir': -1, 'ramp': False}, turns['climb'])
+
         # --- 3D: stairs up a 5 ft ledge, walking follows the level, doors and pillars meet the ceiling.
         built = ev(pg, """
           T.state.editor.map = (await import('./src/map/model.js')).createBlankMap(16, 12);

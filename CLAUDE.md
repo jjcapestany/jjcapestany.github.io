@@ -103,8 +103,10 @@ a dot until this browser has opened its notes.
 ## Object rotation (`src/map/orientation.js`)
 - Every object stores `r` = quarter turns clockwise (0-3). Stamping the same object again adds one (full circle
   after four); right-click removes.
-- `AUTO_ORIENTED_OBJECTS` (doors, bars, stairs, coffin, table, ramp, secret) first line up with their corridor or,
-  for stairs/ramps, the cliff they touch; user turns add on top. Painters draw one base orientation (east-west);
+- `AUTO_ORIENTED_OBJECTS` (doors, bars, coffin, table, secret) first line up with their corridor; user turns add on top.
+- Stairs and Ramp (`CLIMBING_OBJECTS`) are like a chest: they store `up` (the side their top is on, 0-3 = N/E/S/W),
+  start north, and each stamp turns them once. **Never auto-orient them** (the user wants full control); the
+  file stores it as a trailing `{"up": "n"}` and 1.0 files get the side 1.0 showed (`guessUp`, on read only). Painters draw one base orientation (east-west);
   `drawObject` rotates the canvas. The secret door's "S" always stays upright.
 
 ## Cliffs and stairs in 2D (`src/render/elevation.js`)
@@ -113,9 +115,9 @@ a dot until this browser has opened its notes.
   between open squares of different height with ticks on the low side (longer for bigger drops, capped at 4
   levels). No height numbers on the map (the user doesn't want
   them); the status bar shows the level and a square's rise.
-- Stairs and Ramp (`CLIMBING_OBJECTS`) remove the cliff line across their walking direction and climb one level.
-  They face the one axis where the height changes next to them (else the corridor rule). The ramp is a
-  stairs-style square with an upright side-view wedge (rises toward the high side on east-west ramps).
+- Stairs and Ramp (`CLIMBING_OBJECTS`) remove the cliff line across their walking direction and climb one level
+  toward their `up` side. The ramp is a stairs-style square with an upright side-view wedge (rising toward
+  the top on east/west ramps). Their 2D icons stay as they are (the user asked).
 - The user exports to D&D Beyond's VTT, so heights must read from the PNG alone.
 
 ## Code layout
@@ -205,8 +207,8 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
   map is the alpha map) over a hollow, or straight over the level below. Web squares are plain floor with
   see-through cobweb sheets filling the space above them, up to the ceiling or 10 ft (`webs.js`; clicks pass through). Other floors over open space are slabs;
   open air over rock is plain floor; bedrock below level 0; indoors adds a roof over the top level. Quads merge per
-  material and the scene rebuilds on every "map" event and during brush strokes. Stairs/ramps become steps/slopes
-  up one level along their walk axis (`walkAxis` on the level view). Objects are primitive models in
+  material and the scene rebuilds on every "map" event and during brush strokes. Stairs/ramps are one fixed model:
+  steps/slope from their own floor up one level toward their `up` side, whatever is around them (`climb.js`). Objects are primitive models in
   `objects3d.js` (parts in `model-parts.js`), turned by `objectPose`, then fitted to their headroom
   (`fitObject` in `object-placement.js`): pillars and low bars reach
   the ceiling, doors and secret doors get wall above them up to the lower of the ceiling and the walls beside

@@ -71,7 +71,7 @@ const MODELS = {
   },
   secret(m, rock) {
     const g = new THREE.Group();
-    g.add(part(box(1, 2.2, 0.5), rock.wall, 0, 1.1, 0));
+    g.add(part(box(1, 1.9, 0.5), rock.wall, 0, 0.95, 0));
     // A faint seam gives it away to those who look closely.
     g.add(part(box(0.02, 1.7, 0.52), m.leather, -0.32, 0.85, 0));
     g.add(part(box(0.02, 1.7, 0.52), m.leather, 0.32, 0.85, 0));

@@ -17,7 +17,10 @@ function modelHeight(type, model) {
   return modelHeights.get(type);
 }
 
-/** Doors and secret doors fill their opening up to `top`; a door gets a lintel of rock above it. */
+/**
+ * Doors and secret doors keep their own height (shrinking only to fit a low room) and get a lintel of
+ * rock above them up to `top`, the lower of the ceiling and the walls beside them.
+ */
 function fitDoor(world, type, model, holder, room, tall, pose, owned, rock) {
   const { x, y, level: z } = holder.userData.cell;
   // The door spans east-west before turning: its sides are the squares it is set between.
@@ -28,11 +31,9 @@ function fitDoor(world, type, model, holder, room, tall, pose, owned, rock) {
     world.wallHeight(x + sx, y + sy, z, limit),
   );
   const top = Math.min(room, sides || Math.min(room, tall));
-  if (type === "secret") {
-    model.scale.y = top / tall;
-    return;
-  }
-  if (tall > room * 0.98) model.scale.y = (room * 0.98) / tall;
+  // A secret door is a slab of wall, so it may fill a low opening exactly; a door keeps a gap.
+  const fit = type === "secret" ? top : room * 0.98;
+  if (tall > fit) model.scale.y = fit / tall;
   const doorTop = tall * model.scale.y;
   if (top - doorTop > 0.02) {
     const lintel = new THREE.Mesh(

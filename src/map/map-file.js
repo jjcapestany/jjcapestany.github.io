@@ -19,6 +19,9 @@
  * cells: the level's w*h terrain indexes (TERRAINS) row by row, run-length encoded as space-separated
  * "terrain*count" tokens ("terrain" alone when count is 1). objects: [x, y, type, value], where value is
  * the quarter turns clockwise (0-3, left out when 0) for objects, the number for "num", the text for "text".
+ * Stairs and ramps add a trailing { "up": "n" | "e" | "s" | "w" }, the side their top is on (since 1.2;
+ * without it the reader guesses as 1.0 did, from the turns and the floors around them). Their turns
+ * value is written so that 1.0 readers, which only know the turns, still walk them along the same axis.
  *
  * Compatibility (files saved by 1.0 must open in every later version):
  * - Readers ignore fields and trailing object entries they don't know, so new features add optional fields
@@ -29,10 +32,15 @@
 import { MAP_SIZE, MAX_TITLE_LENGTH, MAX_LABEL_LENGTH, MAX_NOTE_LENGTH } from "../constants.js";
 import { TERRAINS, ROCK, WATER } from "../data/terrain.js";
 import { MAP_STYLES, DEFAULT_STYLE } from "../data/map-styles.js";
-import { OBJECT_LABELS, ROOM_NUMBER, TEXT_LABEL } from "../data/objects.js";
+import { OBJECT_LABELS, ROOM_NUMBER, TEXT_LABEL, CLIMBING_OBJECTS } from "../data/objects.js";
 import { createBlankMap, DEFAULT_TITLE } from "./model.js";
 import { cellKey, parseCellKey } from "./squares.js";
 import { ROOM_HEIGHTS, TOPS, MAX_LEVELS, blankLayer, maxLevelsFor, layerOf, levelCount } from "./levels.js";
+import { levelView } from "./level-view.js";
+import { guessUp, standsVertically, upOf } from "./orientation.js";
+
+/** How the `up` side of stairs and ramps is written: north, east, south, west. */
+const UP_SIDES = ["n", "e", "s", "w"];
 
 export const FILE_FORMAT = "griddle-map";
 export const FILE_VERSION = 1;
@@ -51,12 +59,18 @@ function encodeCells(cells) {
   return runs.join(" ");
 }
 
-function encodeObjects(obj) {
+/** `view()` gives the level's view, needed only for stairs and ramps. */
+function encodeObjects(obj, view) {
   const entries = [];
   for (const key in obj) {
     const { x, y } = parseCellKey(key);
     const item = obj[key];
-    if (item.t === ROOM_NUMBER) entries.push([x, y, ROOM_NUMBER, item.n]);
+    if (CLIMBING_OBJECTS.has(item.t)) {
+      const up = upOf(view(), x, y, item);
+      // 1.0 readers turn the guessed axis by the turns: an odd turn when the guess is the other axis.
+      const turns = standsVertically(view(), x, y, item.t) === (up % 2 === 1) ? 0 : 1;
+      entries.push([x, y, item.t, turns, { up: UP_SIDES[up] }]);
+    } else if (item.t === ROOM_NUMBER) entries.push([x, y, ROOM_NUMBER, item.n]);
     else if (item.t === TEXT_LABEL) entries.push([x, y, TEXT_LABEL, item.text]);
     else entries.push(item.r ? [x, y, item.t, item.r] : [x, y, item.t]);
   }
@@ -69,7 +83,8 @@ export function mapToFile(map) {
   for (let z = 0; z < levelCount(map); z++) {
     const layer = layerOf(map, z);
     const level = { cells: encodeCells(layer.cells) };
-    const objects = encodeObjects(layer.obj);
+    let view = null;
+    const objects = encodeObjects(layer.obj, () => (view ??= levelView(map, z)));
     if (objects.length) level.objects = objects;
     levels.push(level);
   }
@@ -127,7 +142,7 @@ function decodeObjects(entries, width, height) {
   if (!Array.isArray(entries)) return obj;
   for (const entry of entries) {
     if (!Array.isArray(entry)) continue;
-    const [x, y, type, value] = entry;
+    const [x, y, type, value, extra] = entry;
     if (!isSquare(x, width) || !isSquare(y, height)) continue;
     const key = cellKey(x, y);
     if (obj[key]) continue;
@@ -139,12 +154,29 @@ function decodeObjects(entries, width, height) {
       if (text) obj[key] = { t: TEXT_LABEL, text };
     } else if (typeof type === "string" && Object.hasOwn(OBJECT_LABELS, type)) {
       obj[key] = { t: type, r: Number.isInteger(value) ? value & 3 : 0 };
+      const up = UP_SIDES.indexOf(extra?.up);
+      if (CLIMBING_OBJECTS.has(type) && up >= 0) obj[key].up = up;
     }
   }
   return obj;
 }
 
 const clampIndex = (value, count) => (Number.isInteger(value) ? Math.max(0, Math.min(count - 1, value)) : 0);
+
+/** Gives stairs and ramps saved without an `up` side the one 1.0 showed for them, so it stays put. */
+function settleClimbing(map) {
+  for (let z = 0; z < levelCount(map); z++) {
+    const { obj } = layerOf(map, z);
+    let view = null;
+    for (const key in obj) {
+      const item = obj[key];
+      if (!CLIMBING_OBJECTS.has(item.t) || Number.isInteger(item.up)) continue;
+      const { x, y } = parseCellKey(key);
+      view ??= levelView(map, z);
+      item.up = guessUp(view, x, y, item.t, item.r);
+    }
+  }
+}
 
 /**
  * Reads a parsed map file (untrusted) into a map for the editor, or returns null if it isn't one.
@@ -178,6 +210,7 @@ export function readMapFile(data) {
   map.obj = layers[map.level].obj;
   layers[map.level] = {};
   map.levels = layers;
+  settleClimbing(map);
 
   if (data.notes && typeof data.notes === "object") {
     for (const room in data.notes) {

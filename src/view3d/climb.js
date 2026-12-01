@@ -1,9 +1,8 @@
 /**
- * Stairs and ramps in 3D: a square that climbs one level along its walk axis (walkAxis in
- * src/map/orientation.js), from its own floor to the higher neighbour, or down to a lower one.
+ * Stairs and ramps in 3D: the same model wherever they stand, one level of steps (or slope) rising from
+ * their own floor towards their `up` side (upOf in src/map/orientation.js). The user turns them.
  */
-import { isOpen } from "../map/squares.js";
-import { walkAxis } from "../map/orientation.js";
+import { upOf, UP_STEPS } from "../map/orientation.js";
 import { TEXTURE_SQUARES as T } from "./textures.js";
 
 /** Height of one stair step, in levels; a climb gets 3 to 14 steps. */
@@ -13,19 +12,11 @@ const stepCount = (info) => Math.max(3, Math.min(14, Math.round((info.high - inf
 /**
  * Which axis a climbing square runs along and the heights at its low and high ends:
  * { eastWest, low, high, dir } where dir is +1 when it rises towards +x (or +z).
- * `view` is the level view it stands in; `floorHeight(x, y)` is the world height of a square's floor.
+ * `view` is the level view it stands in; `floor` is the world height of its own floor.
  */
-export function climbInfo(view, x, y, item, floorHeight) {
-  const eastWest = walkAxis(view, x, y, item) === "horizontal";
-  const [dx, dy] = eastWest ? [1, 0] : [0, 1];
-  const here = floorHeight(x, y);
-  const ahead = isOpen(view, x + dx, y + dy) ? floorHeight(x + dx, y + dy) : null;
-  const behind = isOpen(view, x - dx, y - dy) ? floorHeight(x - dx, y - dy) : null;
-  const highest = Math.max(ahead ?? -Infinity, behind ?? -Infinity);
-  const lowest = Math.min(ahead ?? Infinity, behind ?? Infinity);
-  if (highest > here) return { eastWest, low: here, high: highest, dir: highest === ahead ? 1 : -1 };
-  if (lowest < here) return { eastWest, low: lowest, high: here, dir: lowest === ahead ? -1 : 1 };
-  return { eastWest, low: here, high: here + 0.3, dir: 1 };
+export function climbInfo(view, x, y, item, floor) {
+  const [dx, dy] = UP_STEPS[upOf(view, x, y, item)];
+  return { eastWest: dx !== 0, low: floor, high: floor + 1, dir: dx + dy };
 }
 
 /** The height of a climbing square under world point (px, pz). */
