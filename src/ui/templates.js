@@ -2,7 +2,7 @@
 import { TEMPLATES } from "../data/templates.js";
 import { readMapFile } from "../map/map-file.js";
 import { levelCount } from "../map/levels.js";
-import { wholeMapView } from "../map/level-view.js";
+import { overviewView } from "../map/level-view.js";
 import { renderMap, styleOf } from "../render/map-renderer.js";
 import { CELL } from "../constants.js";
 import { byId, createElement, showToast } from "./dom.js";
@@ -29,7 +29,7 @@ function thumbnail(map) {
   canvas.height = THUMB.height * ratio;
   const scale = Math.min(canvas.width / (map.w * CELL), canvas.height / (map.h * CELL));
   const offset = (size, squares) => (size / scale - squares * CELL) / 2;
-  renderMap(canvas.getContext("2d"), wholeMapView(map), {
+  renderMap(canvas.getContext("2d"), overviewView(map), {
     width: canvas.width,
     height: canvas.height,
     scale,

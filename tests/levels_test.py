@@ -210,6 +210,15 @@ def main():
             pg.click('#export-go')
         check('export names the level', dl.value.suggested_filename == 'Hall - level Ground.png', dl.value.suggested_filename)
 
+        # --- Whole map over empty sky: floors floating above the current level show, the sky is background.
+        sky = ev(pg, """const F = await import('./src/map/map-file.js');
+          const m = F.readMapFile({format: 'griddle-map', version: 1, width: 6, height: 4, top: 'outdoors', level: 0,
+            levels: [{cells: '38*24'}, {cells: '38*8 1 38*15'}, {cells: '38*15 1 38*8'}]});
+          const v = T.view.wholeMapView(m, 0), o = T.view.overviewView(m);
+          return {low: [v.cells[8], v.elev[8]], high: [v.cells[15], v.elev[15]], sky: v.cells[0], over: [o.cells[8], o.cells[15], o.cells[0]]}""")
+        check('whole map shows floors floating over empty sky', sky['low'] == [FLOOR, 1] and sky['high'] == [FLOOR, 2], sky)
+        check('empty sky is background, not floor', sky['sky'] == ROCK and sky['over'] == [FLOOR, FLOOR, ROCK], sky)
+
         # --- Stairs face where the user turns them, nothing else: north first, each stamp turns them once.
         turns = ev(pg, """
           T.state.editor.map = (await import('./src/map/model.js')).createBlankMap(12, 10);

@@ -95,7 +95,7 @@ a dot until this browser has opened its notes.
   where this level has no floor (rock, or a drop) makes a floor there first.
 - Room numbers count across all levels; switching levels is not an undo step (snapshots include `level`).
 - Page Up/Down switch levels. Export PNG (`src/ui/export-png.js`): when floors sit on more than one level it asks
-  **Whole map** (`wholeMapView`: the current level's view, and where that is rock, the highest floor in the column
+  **Whole map** (`wholeMapView`: the current level's view, and where that is rock or empty sky (open air down to the bottom level; drawn as background when nothing is above), the highest floor in the column
   on any level) or **Only this level** (the editor's `levelView`, neighbouring levels darkened), named "Title - level +10 ft.png" /
   "... only.png". Whole-map exports are not darkened (`renderMap(..., { shade: false })`).
   The editor (and "Only this level" exports) outline the current level's floors in yellow.
@@ -152,9 +152,9 @@ a dot until this browser has opened its notes.
   Tests must select a tool (its shortcut) before clicking its options, and open Map settings before its controls.
 - Templates button (`src/ui/templates.js`): ready-made maps listed in `src/data/templates.js`, each a map file
   wrapped as `export default {...};` in `src/data/templates/` (Prettier skips that folder), loaded only when the
-  dialog opens. Molten Chasm is the only one; descriptions read as a short generic adventure hook.
+  dialog opens. Molten Chasm, Tideheart Sanctum, Redmourn Abbey and Stormreach Spire (the last three started from scripts; Redmourn was then edited by hand; Stormreach is wind-eroded islands over nothing (open air down to the bottom level) joined by curved, wind-bent bridges that swirl in toward a summit at +50 ft; Tideheart is two floors joined by a lift: an open shaft over a grate platform; Redmourn is outdoors: a walled courtyard on the ground, a 30 ft nave on +5 ft, and a three-flight stair up to a sanctum and galleries on +20 ft); descriptions read as a short generic adventure hook. Templates have no monsters or bosses (the user places those); pick each template's size to fit its design; walkways and bridges at least 3 squares wide so they read as connected.
   The old example map The Drowned Vault is not a template: it is `tests/fixtures/drowned-vault.json`, a
-  multi-level map for tests. Picking one asks Save/Discard/Cancel like New (`askBeforeReplacing`) and is one undo step.
+  multi-level map for tests. Template pictures use `overviewView` (`level-view.js`): the whole-map view from the highest level with a floor. Picking one asks Save/Discard/Cancel like New (`askBeforeReplacing`) and is one undo step.
 - Save/Export use claude.ai's `downloads` capability when present, else a Blob download, else a dialog (`src/ui/downloads.js`).
 - 2D drawing is cached (`src/ui/map-image.js`): the current level's view (`currentView()`) is painted once into an offscreen image (power-of-two
   scale, max 8192 px a side / 32 Mpx) and frames just copy it plus overlays. The "map" event repaints it all;

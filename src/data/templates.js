@@ -11,4 +11,22 @@ export const TEMPLATES = [
       "The mountain has split open and the lava is still cooling. Somewhere below the ash, a forgotten shrine keeps burning, and whatever tends its fires has noticed the intruders.",
     load: () => import("./templates/molten-chasm.js"),
   },
+  {
+    name: "Tideheart Sanctum",
+    description:
+      "Far beneath the waves, a temple to a drowned god still holds its air. An old lift rises from its flooded shrines to the throne hall above, and the one who sits there has been waiting for the tide to turn.",
+    load: () => import("./templates/tideheart-sanctum.js"),
+  },
+  {
+    name: "Redmourn Abbey",
+    description:
+      "Sinners climb the hill to confess in the crimson abbey, and none of them come back down. Past the drowned gardens and the long nave, its inquisitor weighs every soul on the altar above, and the channel of blood never runs dry.",
+    load: () => import("./templates/redmourn-abbey.js"),
+  },
+  {
+    name: "Stormreach Spire",
+    description:
+      "High above the clouds, a citadel of white stone floats on the winds that built it. Its bridges sway, its shrines still answer the storm, and one wrong step is a very long fall.",
+    load: () => import("./templates/stormreach-spire.js"),
+  },
 ];

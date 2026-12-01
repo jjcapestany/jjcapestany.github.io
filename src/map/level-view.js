@@ -83,12 +83,16 @@ export function levelView(map, z = map.level) {
   return flat;
 }
 
-/** The highest floor in column (x, y) on any level, as a surface (or rock when there is none). */
-function topSurface(map, x, y, z) {
+/**
+ * The highest floor in column (x, y) on any level, as a surface (or rock when there is none).
+ * Open air over rock counts as a floor (the top of the rock); open air at the bottom of the map
+ * counts only when `bottomIsFloor`.
+ */
+function topSurface(map, x, y, z, bottomIsFloor = true) {
   for (let k = levelCount(map) - 1; k >= 0; k--) {
     const cell = cellAt(map, x, y, k);
     if (isFloorTerrain(cell)) return { terrain: cell, level: k, rise: k - z };
-    if (cell === AIR && (k === 0 || cellAt(map, x, y, k - 1) === ROCK))
+    if (cell === AIR && (k === 0 ? bottomIsFloor : cellAt(map, x, y, k - 1) === ROCK))
       return { terrain: FLOOR, level: k, rise: k - z };
   }
   return { terrain: ROCK, level: z, rise: 0 };
@@ -96,17 +100,29 @@ function topSurface(map, x, y, z) {
 
 /**
  * Every level at once, seen from level z (for "Whole map" exports): each square shows what level
- * z sees there (levelView), or where that is rock, the highest floor in the column on any level.
+ * z sees there (levelView). Where that is rock, or open air all the way down to the bottom of the
+ * map (empty sky), it shows the highest floor in the column on any level instead; empty sky with no
+ * floor anywhere above is drawn as rock (the background), not as a bare floor.
  * Same flat shape as levelView; elev is still the rise from level z, so cliffs read as usual.
  */
 export function wholeMapView(map, z = map.level) {
   const flat = levelView(map, z);
   for (let y = 0; y < map.h; y++) {
     for (let x = 0; x < map.w; x++) {
-      if (flat.cells[y * map.w + x] !== ROCK) continue;
-      const surface = topSurface(map, x, y, z);
-      if (surface.terrain !== ROCK) showSurface(map, flat, x, y, surface);
+      const seen = surfaceAt(map, x, y, z);
+      const sky = seen.level === 0 && cellAt(map, x, y, 0) === AIR;
+      if (seen.terrain !== ROCK && !sky) continue;
+      const surface = topSurface(map, x, y, z, !sky);
+      if (surface.terrain !== ROCK || sky) showSurface(map, flat, x, y, surface);
+      if (sky && surface.terrain === ROCK) delete flat.obj[cellKey(x, y)];
     }
   }
   return flat;
+}
+
+/** The whole map seen from above (template pictures): the whole-map view from the highest level with a floor. */
+export function overviewView(map) {
+  let top = levelCount(map) - 1;
+  while (top > 0 && !layerOf(map, top).cells.some(isFloorTerrain)) top--;
+  return wholeMapView(map, top);
 }
