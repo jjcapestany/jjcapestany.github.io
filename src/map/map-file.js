@@ -6,6 +6,8 @@
  *     "title": "Untitled dungeon", "width": 40, "height": 30,
  *     "style": "stone",          key into MAP_STYLES
  *     "top": "indoors",          what is above the top level: "indoors" (rock) or "outdoors" (sky)
+ *     "below": "sky",            optional (since 1.2): what is below level 0: "sky", "water" or
+ *                                "lava"; left out for "rock", the 1.0 behaviour (solid ground)
  *     "roomHeight": 2,           levels of open space carved above a painted floor (ROOM_HEIGHTS)
  *     "ground": 0,               index of the ground level (heights are shown relative to it)
  *     "level": 0,                index of the level being edited
@@ -35,7 +37,17 @@ import { MAP_STYLES, DEFAULT_STYLE } from "../data/map-styles.js";
 import { OBJECT_LABELS, ROOM_NUMBER, TEXT_LABEL, CLIMBING_OBJECTS } from "../data/objects.js";
 import { createBlankMap, DEFAULT_TITLE } from "./model.js";
 import { cellKey, parseCellKey } from "./squares.js";
-import { ROOM_HEIGHTS, TOPS, MAX_LEVELS, blankLayer, maxLevelsFor, layerOf, levelCount } from "./levels.js";
+import {
+  ROOM_HEIGHTS,
+  TOPS,
+  BELOWS,
+  belowOf,
+  MAX_LEVELS,
+  blankLayer,
+  maxLevelsFor,
+  layerOf,
+  levelCount,
+} from "./levels.js";
 import { levelView } from "./level-view.js";
 import { guessUp, standsVertically, upOf } from "./orientation.js";
 
@@ -101,6 +113,7 @@ export function mapToFile(map) {
     level: map.level,
     levels,
   };
+  if (belowOf(map) !== "rock") file.below = belowOf(map);
   if (Object.keys(map.notes).length) file.notes = map.notes;
   return file;
 }
@@ -197,6 +210,7 @@ export function readMapFile(data) {
   if (Object.hasOwn(MAP_STYLES, data.style)) map.style = data.style;
   else map.style = DEFAULT_STYLE;
   if (TOPS.includes(data.top)) map.top = data.top;
+  if (BELOWS.includes(data.below)) map.below = data.below;
   if (ROOM_HEIGHTS.includes(data.roomHeight)) map.roomHeight = data.roomHeight;
 
   const count = Math.min(MAX_LEVELS, maxLevelsFor(map), data.levels.length);

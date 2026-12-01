@@ -1,6 +1,6 @@
 /**
- * The Levels panel (switch, add and delete 5 ft levels) and the room height and indoors/outdoors
- * settings (in the Map settings dialog). See src/map/levels.js for the model.
+ * The Levels panel (switch, add and delete 5 ft levels) and the room height, indoors/outdoors and
+ * below-the-bottom settings (in the Map settings dialog). See src/map/levels.js for the model.
  */
 import { editor } from "../app/state.js";
 import { emit } from "../app/events.js";
@@ -13,12 +13,21 @@ import {
   addLevel,
   removeLevel,
   maxLevelsFor,
+  belowOf,
 } from "../map/levels.js";
 import { byId, createElement, showToast, setActiveButtons } from "./dom.js";
 import { openDialog, closeDialog, dialogButtons } from "./dialogs.js";
 import { finishAutoBuild } from "./autobuild-panel.js";
 import { openMapSettings } from "./map-settings.js";
 import { applyEdit } from "./map-edits.js";
+
+/** The toast after choosing what is below the bottom level. */
+const BELOW_MESSAGES = {
+  rock: "Solid ground below the bottom level",
+  sky: "Empty sky below the bottom level",
+  water: "Water far below the bottom level",
+  lava: "Lava far below the bottom level",
+};
 
 /** Switches to level z (not an undo step: undo brings you back to where an edit was made). */
 export function goToLevel(z) {
@@ -115,8 +124,11 @@ export function syncLevelControls() {
   byId("level-delete").disabled = count < 2;
   setActiveButtons(byId("room-height"), (button) => Number(button.dataset.height) === map.roomHeight);
   setActiveButtons(byId("map-top"), (button) => button.dataset.top === map.top);
+  const below = belowOf(map);
+  setActiveButtons(byId("map-below"), (button) => button.dataset.below === below);
 
-  byId("level-settings-link").textContent = `Rooms ${map.roomHeight * 5} ft tall, ${map.top}`;
+  const over = below === "rock" ? "" : `, over ${below}`;
+  byId("level-settings-link").textContent = `Rooms ${map.roomHeight * 5} ft tall, ${map.top}${over}`;
 }
 
 export function initLevelsPanel() {
@@ -148,6 +160,16 @@ export function initLevelsPanel() {
           },
           top === "indoors" ? "Top level has a ceiling" : "Top level is open to the sky",
         );
+    };
+  }
+  for (const button of byId("map-below").children) {
+    button.onclick = () => {
+      const below = button.dataset.below;
+      if (below !== belowOf(editor.map))
+        edit((map) => {
+          map.below = below;
+          return true;
+        }, BELOW_MESSAGES[below]);
     };
   }
 }

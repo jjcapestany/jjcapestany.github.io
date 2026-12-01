@@ -2,7 +2,9 @@
  * Draws a whole map in map pixels (CELL per square), in layers:
  * rock, rock grid/hatching, terrain, floor grid, objects, shading over other levels' floors, cliffs,
  * walls, then room numbers and text labels on top.
- * Walls are not stored: they are drawn wherever an open square meets rock.
+ * Walls are not stored: they are drawn wherever an open square meets rock. Empty sky under a map
+ * (the view's `sky` squares) is rock to the walls, but painted in the style's surroundings colour
+ * with no hatching, so floors float over it.
  */
 import { CELL, FONT } from "../constants.js";
 import { MAP_STYLES, DEFAULT_STYLE } from "../data/map-styles.js";
@@ -34,6 +36,18 @@ function strokeGrid(ctx, map) {
   ctx.stroke();
 }
 
+const isSky = (map, x, y) => Boolean(map.sky?.[y * map.w + x]);
+
+/** Paints the empty-sky squares in the style's surroundings colour, over the rock. */
+function drawSky(ctx, map, style, area) {
+  if (!map.sky?.some(Boolean)) return;
+  ctx.fillStyle = style.out;
+  for (let y = area.y0; y < area.y1; y++) {
+    for (let x = area.x0; x < area.x1; x++)
+      if (isSky(map, x, y)) ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+  }
+}
+
 const touchesOpenSquare = (map, x, y) => {
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) if (isOpen(map, x + dx, y + dy)) return true;
@@ -50,7 +64,7 @@ function drawHatching(ctx, map, style, area) {
   let any = false;
   for (let y = area.y0; y < area.y1; y++) {
     for (let x = area.x0; x < area.x1; x++) {
-      if (isOpen(map, x, y) || !touchesOpenSquare(map, x, y)) continue;
+      if (isOpen(map, x, y) || isSky(map, x, y) || !touchesOpenSquare(map, x, y)) continue;
       ctx.rect(x * CELL, y * CELL, CELL, CELL);
       any = true;
     }
@@ -177,6 +191,7 @@ export function drawMap(ctx, map, style = styleOf(map), area = wholeMap(map), { 
     ctx.lineWidth = 1;
     strokeGrid(ctx, map);
   }
+  drawSky(ctx, map, style, area);
   if (style.hatch) drawHatching(ctx, map, style, area);
   drawTerrainAndFloorGrid(ctx, map, style, area);
   drawObjects(ctx, map, style, area);

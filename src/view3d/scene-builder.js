@@ -1,7 +1,7 @@
 /**
  * Turns a map's levels into 3D meshes, Minecraft style: every level is a layer of unit cubes
  * (world.js has the coordinates and the queries). The pieces:
- *   rock-geometry.js    rock cubes (walls, cut tops, ceilings), bedrock, the indoor roof
+ *   rock-geometry.js    rock cubes (walls, cut tops, ceilings), bedrock or the sea below, the indoor roof
  *   floor-geometry.js   floors, liquids, pit hollows, grates, slabs, stairs and ramps (climb.js)
  *   grid-lines.js       the play grid over every floor
  *   scatter.js          rubble, mushrooms, crystals, grass, coins and spikes
@@ -15,7 +15,7 @@ import * as THREE from "three";
 import { terrainMaterial, rockMaterials, objectMaterials } from "./materials.js";
 import { createWorld } from "./world.js";
 import { createBatches } from "./quads.js";
-import { addRockFaces, addBedrock, addRoof } from "./rock-geometry.js";
+import { addRockFaces, addBedrock, addSea, addRoof } from "./rock-geometry.js";
 import { addFloorFaces } from "./floor-geometry.js";
 import { buildGridLines } from "./grid-lines.js";
 import { addScatter } from "./scatter.js";
@@ -61,6 +61,7 @@ export function buildScene(map, { cut = null, grid = true, style }) {
   const batches = createBatches();
   addRockFaces(world, batches, rock);
   addBedrock(world, batches, rock);
+  addSea(world, batches, materialOf);
   addRoof(world, batches, rock);
   addFloorFaces(world, batches, rock, materialOf, objectMats.leather);
 

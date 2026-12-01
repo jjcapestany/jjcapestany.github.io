@@ -1,5 +1,6 @@
 /**
- * The Map settings dialog (header button): size, room height, indoors/outdoors and the map style.
+ * The Map settings dialog (header button): size, room height, indoors/outdoors, what is below the
+ * bottom level and the map style.
  * Its controls are static markup in index.html, wired by map-controls.js, levels-panel.js and
  * style-picker.js; changes apply right away, so Done only closes it.
  */

@@ -4,8 +4,9 @@
  *   AIR      open space with no floor of its own (you see, and fall, down to the level below),
  *   other    open space whose floor is that terrain (the top of the block below, or a thin slab when
  *            there is nothing under it).
- * Below level 0 is solid ground. Above the top level is rock ("indoors": the ceiling) or open sky
- * ("outdoors"), set per map. Levels are only ever added by the user (addLevel).
+ * Below level 0 is the map's `below` (BELOWS): solid ground ("rock"), or nothing to stand on: empty
+ * "sky", or a "water" or "lava" surface far below. Above the top level is rock ("indoors": the
+ * ceiling) or open sky ("outdoors"). Both are set per map. Levels are only ever added by the user (addLevel).
  *
  * Storage: the level being edited lives in the map's top-level `cells`/`obj`, so the single-grid
  * editing code works on it unchanged; the other levels sit in `map.levels[i]` ({ cells, obj }) and
@@ -24,6 +25,10 @@ export const MAX_LEVELS = 16;
 export const ROOM_HEIGHTS = [1, 2, 3, 4, 6, 8];
 export const DEFAULT_ROOM_HEIGHT = 2;
 export const TOPS = ["indoors", "outdoors"];
+/** What is below level 0: solid ground (the default, and every map before this setting), or open. */
+export const BELOWS = ["rock", "sky", "water", "lava"];
+/** The map's `below`, "rock" for maps (and undo snapshots) from before the setting. */
+export const belowOf = (map) => (BELOWS.includes(map.below) ? map.below : "rock");
 /** Largest number of squares across all levels (keeps saves and undo snapshots small enough). */
 export const MAX_BLOCKS = 600000;
 
@@ -41,7 +46,7 @@ export const blankLayer = (width, height, fill = ROCK) => ({
 /** What is above the top level: rock (a ceiling) indoors, open sky outdoors. */
 const aboveTop = (map) => (map.top === "outdoors" ? AIR : ROCK);
 
-/** The square at (x, y) on level z. Outside the map is rock; below level 0 is solid ground. */
+/** The square at (x, y) on level z. Outside the map and below level 0 are rock (see belowOf for what is really under level 0). */
 export function cellAt(map, x, y, z) {
   if (!inBounds(map, x, y) || z < 0) return ROCK;
   if (z >= map.levels.length) return aboveTop(map);

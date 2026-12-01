@@ -7,10 +7,9 @@
  */
 import * as THREE from "three";
 import { editor } from "../app/state.js";
-import { ROCK } from "../data/terrain.js";
 import { inBounds } from "../map/squares.js";
 import { levelCount } from "../map/levels.js";
-import { surfaceAt } from "../map/level-view.js";
+import { surfaceAt, isGround } from "../map/level-view.js";
 import { goToLevel } from "../ui/levels-panel.js";
 import { EYE_HEIGHT, orbit, walker, isWalking, levelOfY, groundAt } from "./viewer-state.js";
 
@@ -109,10 +108,11 @@ export function nearestOpen(x, z, level) {
   const { map } = editor;
   const cx = Math.floor(x);
   const cz = Math.floor(z);
-  const standable = (sx, sz) =>
-    inBounds(map, sx, sz) &&
-    surfaceAt(map, sx, sz, level).terrain !== ROCK &&
-    surfaceAt(map, sx, sz, level).rise === 0;
+  const standable = (sx, sz) => {
+    if (!inBounds(map, sx, sz)) return false;
+    const surface = surfaceAt(map, sx, sz, level);
+    return isGround(surface) && surface.rise === 0;
+  };
   for (let r = 0; r < Math.max(map.w, map.h); r++) {
     // The closest square on this ring (not the first one scanned, which is often a corner).
     let best = null;

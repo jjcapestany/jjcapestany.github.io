@@ -1,7 +1,8 @@
 /**
  * Walking in 3D: per square, the floors you could stand on and the solid spans that block you.
  * groundAt() gives the highest floor at most one level above your feet with BODY_HEIGHT of clearance,
- * so you step up 5 ft, climb stairs, fall down drops, and can't walk through ceilings.
+ * so you step up 5 ft, climb stairs, fall down drops, and can't walk through ceilings. Under a map
+ * over water or lava you land on its surface; over empty sky there is nothing, so you stop at the edge.
  */
 import { ROCK } from "../data/terrain.js";
 import { SLAB } from "./world.js";
@@ -16,7 +17,8 @@ const EPSILON = 1e-3;
 function column(world, x, y) {
   const i = y * world.w + x;
   const surfaces = [];
-  const spans = [[-Infinity, 0]];
+  // Under the map: bedrock up to level 0, the sea's surface, or nothing at all (sky).
+  const spans = [[-Infinity, world.below === "rock" ? 0 : (world.sea ?? -Infinity)]];
   for (let z = 0; z < world.depth; z++) {
     const floor = world.floorOfSquare(z, i);
     if (floor) {
@@ -48,13 +50,15 @@ export function createGroundAt(world) {
     const y = Math.floor(pz);
     if (!world.inside(x, y)) return null;
     const { surfaces, spans } = columns[y * world.w + x];
+    const fits = (height) => {
+      if (height > feet + MAX_STEP_UP) return false;
+      const top = Math.max(height, feet) + BODY_HEIGHT;
+      return !spans.some(([a, b]) => a < top - EPSILON && b > height + EPSILON);
+    };
     for (const floor of surfaces) {
       const height = floor.climb ? climbHeightAt(floor.climb, x, y, px, pz) : floor.walk;
-      if (height > feet + MAX_STEP_UP) continue;
-      const top = Math.max(height, feet) + BODY_HEIGHT;
-      if (spans.some(([a, b]) => a < top - EPSILON && b > height + EPSILON)) continue;
-      return height;
+      if (fits(height)) return height;
     }
-    return null;
+    return world.sea !== null && fits(world.sea) ? world.sea : null;
   };
 }

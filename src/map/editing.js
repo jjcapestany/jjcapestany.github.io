@@ -3,13 +3,13 @@
  * handle undo and redraw. Only the current level changes (see paintSquare in carving.js: painting
  * floor into rock also opens the room's headroom above it).
  */
-import { FLOOR, ROCK } from "../data/terrain.js";
+import { FLOOR } from "../data/terrain.js";
 import { ROOM_NUMBER, CLIMBING_OBJECTS } from "../data/objects.js";
 import { cellKey, inBounds } from "./squares.js";
 import { nextTurn, upOf } from "./orientation.js";
 import { lineCells } from "./grid.js";
 import { cellAt, roomNumbers } from "./levels.js";
-import { surfaceAt, hasFloorHere, levelView } from "./level-view.js";
+import { surfaceAt, hasFloorHere, isGround, levelView } from "./level-view.js";
 import { paintSquare, setSurfaceRise } from "./carving.js";
 
 /** Most squares one fill changes (keeps a click on a huge open area responsive). */
@@ -71,10 +71,10 @@ export const paintHeight = (map, at, size, rise) => moveSquares(map, brushCells(
 export function fillHeight(map, at, rise) {
   const z = map.level;
   const start = surfaceAt(map, at.x, at.y, z);
-  if (start.terrain === ROCK || start.rise === rise) return true;
+  if (!isGround(start) || start.rise === rise) return true;
   const area = floodArea(map, at, (x, y) => {
     const surface = surfaceAt(map, x, y, z);
-    return surface.terrain !== ROCK && surface.rise === start.rise;
+    return isGround(surface) && surface.rise === start.rise;
   });
   return moveSquares(map, area, rise);
 }

@@ -11,6 +11,7 @@
  *   base       index of the ground level (heights are shown relative to it)
  *   roomHeight levels of open space carved above a painted floor (ROOM_HEIGHTS)
  *   top        what is above the top level: "indoors" (rock ceiling) or "outdoors" (sky)
+ *   below      what is below level 0: "rock", "sky", "water" or "lava" (BELOWS; missing = "rock")
  *   notes      { roomNumber: text }, shared by all levels
  *
  * serializeMap/deserializeMap copy this state as-is for undo; they are not the file format.
@@ -37,6 +38,7 @@ export function createBlankMap(width, height) {
     base: 0,
     roomHeight: DEFAULT_ROOM_HEIGHT,
     top: "indoors",
+    below: "rock",
     notes: {},
   };
 }

@@ -5,14 +5,20 @@
  *
  * `cut` hides every level above it (the orbit camera's cut-away), so you can look into a level;
  * null shows every level and, indoors, the roof.
+ *
+ * Below level 0 is the map's `below`: bedrock ("rock"), or open: nothing ("sky"), or a water or lava
+ * surface SEA_DEPTH under level 0 that you can land on (`sea`).
  */
 import { ROCK, AIR, FLOOR } from "../data/terrain.js";
 import { CLIMBING_OBJECTS } from "../data/objects.js";
 import { cellKey } from "../map/squares.js";
-import { levelCount, layerOf, isFloorTerrain } from "../map/levels.js";
+import { levelCount, layerOf, isFloorTerrain, belowOf } from "../map/levels.js";
 import { levelView } from "../map/level-view.js";
 import { recipeFor, sinkOf, depthOf } from "./terrain-recipes.js";
 import { climbInfo } from "./climb.js";
+
+/** How far under level 0 the water or lava below an open map lies. */
+export const SEA_DEPTH = 0.5;
 
 /** Thickness of a floor with open space under it. */
 export const SLAB = 0.18;
@@ -53,14 +59,17 @@ export function createWorld(map, cut) {
   const { w, h } = map;
   const depth = levelCount(map);
   const indoors = map.top !== "outdoors";
+  const below = belowOf(map);
+  /** Height of the water or lava surface below the map, or null (bedrock or empty sky). */
+  const sea = below === "water" || below === "lava" ? -SEA_DEPTH : null;
   const layers = Array.from({ length: depth }, (_, z) => layerOf(map, z));
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
   const shownLevel = (z) => cut === null || z <= cut;
 
-  /** Solid rock at (x, y, z) in the world (outside the map is open, below level 0 is bedrock). */
+  /** Solid rock at (x, y, z) in the world (outside the map is open, below level 0 is bedrock or open). */
   const solid = (x, y, z) => {
     if (!inside(x, y)) return false;
-    if (z < 0) return true;
+    if (z < 0) return below === "rock";
     if (z >= depth) return indoors;
     return layers[z].cells[y * w + x] === ROCK;
   };
@@ -106,6 +115,8 @@ export function createWorld(map, cut) {
     h,
     depth,
     indoors,
+    below,
+    sea,
     cut,
     layers,
     inside,

@@ -9,7 +9,7 @@
 import { ROCK, AIR } from "../data/terrain.js";
 import { cellKey, inBounds } from "./squares.js";
 import { cellAt, setCell, isFloorTerrain, layerOf } from "./levels.js";
-import { surfaceAt } from "./level-view.js";
+import { surfaceAt, isGround } from "./level-view.js";
 
 /**
  * Opens up the room height above a floor at (x, y, z): rock becomes open air, up to any floor above
@@ -64,7 +64,7 @@ export function setSurfaceRise(map, x, y, rise) {
   if (!inBounds(map, x, y)) return "same";
   const z = map.level;
   const surface = surfaceAt(map, x, y, z);
-  if (surface.terrain === ROCK || surface.rise === rise) return "same";
+  if (!isGround(surface) || surface.rise === rise) return "same";
   if (surface.rise !== 0 && rise !== 0) return "same";
   const from = surface.level;
   const target = z + rise;

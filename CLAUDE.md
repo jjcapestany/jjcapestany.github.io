@@ -48,6 +48,7 @@ a dot until this browser has opened its notes.
 - Release 1.0 fixed the map file format at **version 1** (`src/map/map-file.js`, documented at its top:
   `format: "griddle-map"`, `version`, title/width/height/style/top/roomHeight/ground/level, `levels: [{cells, objects}]`
   with run-length cells like `"0*450 1*12 38"` and objects as `[x, y, type, turns|number|text]`, `notes`).
+  Optional since 1.2: `below` (`"sky"`/`"water"`/`"lava"`, left out for rock) and stairs/ramps' trailing `{"up"}`.
   Files from development builds before 1.0 are deliberately not read. Every later version must open 1.0 files:
   add new features as optional fields (or a trailing `{...}` on an object entry) whose absence means 1.0
   behaviour; readers ignore what they don't know. Bump `version` only if old readers would misread a file, and
@@ -71,7 +72,9 @@ a dot until this browser has opened its notes.
 ## Levels (`src/map/levels.js`, `level-view.js`, `carving.js`, `src/ui/levels-panel.js`) — this replaced the old per-square elevation
 - Minecraft-style: the map is a stack of 5 ft levels (max 16, and w·h·levels ≤ 600k). Every square of every level
   is ROCK (solid block), AIR (Open air, terrain 38: no floor, drops to the level below) or a floor terrain. Below
-  level 0 is solid; above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). A level added below is rock; one added on top is all open air (`addLevel`;
+  level 0 is the map's `below` (`BELOWS`, `belowOf`; Map settings "Below the bottom"): `"rock"` (solid ground, the
+  default and every 1.0 map: open air on level 0 is plain floor), `"sky"` (nothing), or `"water"`/`"lava"` (a
+  surface far below). Above the top is rock (`top: "indoors"`, a ceiling) or sky (`"outdoors"`). A level added below is rock; one added on top is all open air (`addLevel`;
   the user wants it that way: you stand on the rock tops and build up).
 - The user's rules: **edits only change the level being edited** (2D and 3D), and **levels are only created when the
   user adds them** (Add level on top / below). Nothing else may call `ensureLevel`.
@@ -87,7 +90,11 @@ a dot until this browser has opened its notes.
 - 2D view of a level (`levelView` / `surfaceAt`): a cutaway at room height, returned as an old-style flat map
   (`cells` = terrain seen, `elev` = rise in levels, `obj` = objects on what is seen, `elevStep` 5), so
   `src/render/` and `orientation.js` work on it unchanged. Open air shows the floor below as sunken (any depth);
-  rock with a floor on it less than `roomHeight` up shows as a raised ledge; taller is wall.
+  rock with a floor on it less than `roomHeight` up shows as a raised ledge; taller is wall. Open air down to the
+  bottom of the map shows what is below it (`bottomSurface`): plain floor over rock; over water/lava, deep water or
+  lava, sunken; over sky, ROCK with `sky[i] = 1` (walls the floors in; `map-renderer.js` paints it in the style's
+  `out` colour, no hatching). Water, lava and sky surfaces are `beyond: true`: seen but not a floor of the map, so
+  `isGround` (Height tool, fill height, stamping, walker placement) skips them.
 - Height tool (V, `setSurfaceRise`): moves a floor to −2..+2 levels from the current one (paint or fill), rock
   under it, open air over it; the floor or its destination must be on the current level. When the destination
   level doesn't exist it does nothing and the editor says to add one.
@@ -95,7 +102,7 @@ a dot until this browser has opened its notes.
   where this level has no floor (rock, or a drop) makes a floor there first.
 - Room numbers count across all levels; switching levels is not an undo step (snapshots include `level`).
 - Page Up/Down switch levels. Export PNG (`src/ui/export-png.js`): when floors sit on more than one level it asks
-  **Whole map** (`wholeMapView`: the current level's view, and where that is rock or empty sky (open air down to the bottom level; drawn as background when nothing is above), the highest floor in the column
+  **Whole map** (`wholeMapView`: the current level's view, and where that is rock or what is below the map (sky, water or lava; not rock's bottom floor), the highest floor in the column
   on any level) or **Only this level** (the editor's `levelView`, neighbouring levels darkened), named "Title - level +10 ft.png" /
   "... only.png". Whole-map exports are not darkened (`renderMap(..., { shade: false })`).
   The editor (and "Only this level" exports) outline the current level's floors in yellow.
@@ -206,7 +213,9 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
   (recipe `sink`, limited by the rock under them) with hollow walls. Grates (`see`) are alpha-cut bars (the height
   map is the alpha map) over a hollow, or straight over the level below. Web squares are plain floor with
   see-through cobweb sheets filling the space above them, up to the ceiling or 10 ft (`webs.js`; clicks pass through). Other floors over open space are slabs;
-  open air over rock is plain floor; bedrock below level 0; indoors adds a roof over the top level. Quads merge per
+  open air over rock is plain floor; below level 0 is bedrock (`below: "rock"`), nothing (sky: rock on level 0 gets
+  undersides), or a water/lava surface `SEA_DEPTH` under level 0 reaching far past the map (`addSea`); indoors adds a
+  roof over the top level. Quads merge per
   material and the scene rebuilds on every "map" event and during brush strokes. Stairs/ramps are one fixed model:
   steps/slope from their own floor up one level toward their `up` side, whatever is around them (`climb.js`). Objects are primitive models in
   `objects3d.js` (parts in `model-parts.js`), turned by `objectPose`, then fitted to their headroom
@@ -215,7 +224,8 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
   them, anything too tall shrinks.
 - `groundAt(px, pz, feet)`: per square, the floors you could stand on and the solid spans; it returns the highest
   floor at most one level above your feet with `BODY_HEIGHT` of clearance (so you step up 5 ft, climb stairs,
-  fall down drops, and can't walk through ceilings).
+  fall down drops, and can't walk through ceilings). Over water/lava you can drop onto and walk on its surface;
+  over sky there is no ground, so you stop at the edge.
 - The viewer (`viewer.js`: renderer, frame loop, 3D bar) shares state through `viewer-state.js`; cameras in
   `camera-rig.js`, lights in `lighting.js`, editing marks in `overlay3d.js`, animation in `scene-animation.js`.
 - Cameras: Orbit (right-drag turn, middle-drag pan, wheel zoom, WASD move) and Walk (first person, WASD, Shift runs).

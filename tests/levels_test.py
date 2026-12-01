@@ -210,14 +210,44 @@ def main():
             pg.click('#export-go')
         check('export names the level', dl.value.suggested_filename == 'Hall - level Ground.png', dl.value.suggested_filename)
 
-        # --- Whole map over empty sky: floors floating above the current level show, the sky is background.
-        sky = ev(pg, """const F = await import('./src/map/map-file.js');
-          const m = F.readMapFile({format: 'griddle-map', version: 1, width: 6, height: 4, top: 'outdoors', level: 0,
-            levels: [{cells: '38*24'}, {cells: '38*8 1 38*15'}, {cells: '38*15 1 38*8'}]});
-          const v = T.view.wholeMapView(m, 0), o = T.view.overviewView(m);
-          return {low: [v.cells[8], v.elev[8]], high: [v.cells[15], v.elev[15]], sky: v.cells[0], over: [o.cells[8], o.cells[15], o.cells[0]]}""")
-        check('whole map shows floors floating over empty sky', sky['low'] == [FLOOR, 1] and sky['high'] == [FLOOR, 2], sky)
-        check('empty sky is background, not floor', sky['sky'] == ROCK and sky['over'] == [FLOOR, FLOOR, ROCK], sky)
+        # --- Below the bottom level: rock (1.0), sky, water or lava.
+        below = ev(pg, """const F = await import('./src/map/map-file.js'), W = await import('./src/view3d/world.js');
+          const G = await import('./src/view3d/walking.js');
+          // Level 0 all open air except one floor; a floor floating on level 1 and on level 2.
+          const open = (below) => F.readMapFile({format: 'griddle-map', version: 1, width: 6, height: 4, top: 'outdoors',
+            level: 0, below, levels: [{cells: '38*20 1 38*3'}, {cells: '38*8 1 38*15'}, {cells: '38*15 1 38*8'}]});
+          const out = {};
+          for (const kind of ['rock', 'sky', 'water', 'lava']) {
+            const m = open(kind), v = T.view.levelView(m, 1), whole = T.view.wholeMapView(m, 0);
+            const file = JSON.parse(F.writeMapFile(m));
+            const world = W.createWorld(m, null), ground = G.createGroundAt(world);
+            const raise = T.carving.setSurfaceRise(m, 0, 0, 1);
+            out[kind] = {below: m.below, file: file.below ?? null, seen: [v.cells[0], v.elev[0], v.sky[0]],
+              whole: [whole.cells[8], whole.cells[15], whole.cells[0], whole.sky[0]],
+              bedrock: world.solid(0, 0, -1), stand: ground(0.5, 0.5, 1), raise};
+          }
+          out.old = F.readMapFile({format: 'griddle-map', version: 1, width: 6, height: 4, levels: [{cells: '1*24'}]}).below;
+          return out""")
+        r, sk, wa, la = below['rock'], below['sky'], below['water'], below['lava']
+        check('maps from before the setting stand on rock', below['old'] == 'rock' and r['file'] is None and r['bedrock'], below['old'])
+        check('the file keeps what is below', (sk['file'], wa['file'], la['file']) == ('sky', 'water', 'lava'), (sk['file'], wa['file']))
+        check('over rock, open air at the bottom is floor', r['seen'] == [FLOOR, -1, 0] and r['whole'][2] == FLOOR
+              and r['stand'] == 0 and r['raise'] == 'moved', r)
+        check('over sky, it is empty background with nothing to stand on', sk['seen'] == [ROCK, 0, 1] and not sk['bedrock']
+              and sk['stand'] is None and sk['raise'] == 'same', sk)
+        check('over water or lava, it shows far below, sunken', wa['seen'] == [6, -1, 0] and la['seen'] == [3, -1, 0]
+              and abs(wa['stand'] + 0.5) < 1e-6 and wa['raise'] == 'same', (wa, la))
+        check('whole map shows floors floating over what is below', all(k['whole'][:2] == [FLOOR, FLOOR] for k in (sk, wa, la))
+              and sk['whole'][2:] == [ROCK, 1] and wa['whole'][2] == 6, (sk['whole'], wa['whole']))
+        over = ev(pg, """const m = T.map(); return T.view.overviewView(m).cells.length === m.w * m.h""")
+        check('template pictures still draw', over)
+        pg.click('#map-settings'); pg.click('#map-below button[data-below="water"]')
+        picked = ev(pg, "return [T.map().below, document.querySelector('#map-below .active')?.dataset.below]")
+        link = pg.inner_text('#level-settings-link')
+        pg.click('#settings-done'); pg.evaluate("document.activeElement.blur()")
+        pg.click('#undo'); undone = ev(pg, "return T.map().below ?? 'rock'")
+        check('Map settings picks what is below, as an undo step', picked == ['water', 'water'] and 'over water' in link
+              and undone == 'rock', (picked, link, undone))
 
         # --- Stairs face where the user turns them, nothing else: north first, each stamp turns them once.
         turns = ev(pg, """
