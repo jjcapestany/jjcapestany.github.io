@@ -8,6 +8,17 @@
  */
 export const CHANGELOG = [
   {
+    version: "1.2",
+    date: "2026-11-30",
+    title: "Sky, sea and stone",
+    notes: [
+      'Map settings has a new "Below the bottom" choice: solid rock, open sky, or water or lava far below.',
+      "Three new templates: Tideheart Sanctum, Redmourn Abbey and Stormreach Spire.",
+      "Stairs and ramps keep the direction you turn them.",
+      "A tidier header: New ▾ holds blank maps, templates and screenshot tracing, and you switch between 2D and 3D from the corner of the map.",
+    ],
+  },
+  {
     version: "1.1",
     date: "2026-11-29",
     title: "More styles, more terrain",
