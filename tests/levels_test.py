@@ -58,7 +58,7 @@ def shot3d(pg, name):
     return np.asarray(Image.open(io.BytesIO(png)).convert('RGB')).astype(float)
 
 def blank(pg):
-    pg.click('#new-map'); pg.wait_for_timeout(200)
+    pg.click('#new-menu'); pg.click('#new-map'); pg.wait_for_timeout(200)
     if pg.is_visible('#new-discard'): pg.click('#new-discard'); pg.wait_for_timeout(300)
     pg.evaluate("document.activeElement.blur()")
 
@@ -294,7 +294,7 @@ def main():
           const v = T.view.levelView(m);
           return {stairs: v.elev[5*v.w+9], levels: m.levels.length}""")
         check('test map: a 5 ft ledge next to stairs', built['stairs'] == 1, built)
-        pg.click('#toggle-3d'); pg.wait_for_timeout(2500)
+        pg.click('[data-view="3d"]'); pg.wait_for_timeout(2500)
         scene = ev(pg, """
           const S = await import('./src/view3d/scene-builder.js');
           const style = (await import('./src/render/map-renderer.js')).styleOf(T.map());
@@ -372,7 +372,7 @@ def main():
         check('orbit camera follows the level', abs(y0) < 0.05 and abs(y1 - 1) < 0.05, (y0, y1))
         shot3d(pg, 'levels-orbit-cut.png')
 
-        pg.click('#view3d-exit'); pg.wait_for_timeout(300)
+        pg.click('[data-view="2d"]'); pg.wait_for_timeout(300)
         check('no errors', not errs, errs[:3])
         b.close()
 

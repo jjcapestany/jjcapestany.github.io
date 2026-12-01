@@ -62,7 +62,7 @@ with serve() as url, sync_playwright() as p:
 
     # Height tool (replaces elevation): paint a raised area, fill a sunken one, undo, and old maps
     # without elevation still load flat. Heights are read from the 2D view of the current level.
-    pg.click('#new-map'); pg.wait_for_timeout(300)
+    pg.click('#new-menu'); pg.click('#new-map'); pg.wait_for_timeout(300)
     if pg.is_visible('#new-discard'): pg.click('#new-discard'); pg.wait_for_timeout(300)
     box = pg.locator('#map-canvas').bounding_box()
     z = min((box['width'] - 32) / (40 * 32), (box['height'] - 32) / (30 * 32))

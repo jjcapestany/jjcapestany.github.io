@@ -155,9 +155,14 @@ a dot until this browser has opened its notes.
   the `data-tools` groups (terrain palette with search, Recent row and folding groups; Height settings; objects;
   room key with the Room number tool). Clicking a palette still switches tool. Per-map settings (size, room
   height, indoors/outdoors, style) are in the Map settings dialog (`map-settings.js`, static markup in
-  `index.html` so the ids stay stable); the header has Map settings and Screenshot (upload) buttons.
-  Tests must select a tool (its shortcut) before clicking its options, and open Map settings before its controls.
-- Templates button (`src/ui/templates.js`): ready-made maps listed in `src/data/templates.js`, each a map file
+  `index.html` so the ids stay stable).
+- Header: title + Map settings on the left; then groups split by thin dividers (dropped on narrow screens):
+  Undo/Redo | New ▾ (`src/ui/header-menu.js`: Blank map `#new-map`, From a template… `#open-template`, From a
+  screenshot… `#screenshot-input`), Open, Save map | Export PNG (the one primary button). The 2D | 3D switch
+  (`#view-switch`) sits on the stage, bottom right next to zoom, and stays visible in both views.
+  Tests must select a tool (its shortcut) before clicking its options, open Map settings before its controls,
+  and click `#new-menu` before `#new-map` / `#open-template`.
+- Templates (New ▾ → From a template…, `src/ui/templates.js`): ready-made maps listed in `src/data/templates.js`, each a map file
   wrapped as `export default {...};` in `src/data/templates/` (Prettier skips that folder), loaded only when the
   dialog opens. Molten Chasm, Tideheart Sanctum, Redmourn Abbey and Stormreach Spire (the last three started from scripts; Redmourn was then edited by hand; Stormreach is wind-eroded islands over nothing (open air down to the bottom level) joined by curved, wind-bent bridges that swirl in toward a summit at +50 ft; Tideheart is two floors joined by a lift: an open shaft over a grate platform; Redmourn is outdoors: a walled courtyard on the ground, a 30 ft nave on +5 ft, and a three-flight stair up to a sanctum and galleries on +20 ft); descriptions read as a short generic adventure hook. Templates have no monsters or bosses (the user places those); pick each template's size to fit its design; walkways and bridges at least 3 squares wide so they read as connected.
   The old example map The Drowned Vault is not a template: it is `tests/fixtures/drowned-vault.json`, a
@@ -197,8 +202,8 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
 - When the user supplies another screenshot + hand-made map, add it to eval/ and check params don't overfit one map.
 
 ## 3D view (`src/view3d/`)
-- "3D view" button in the header (`src/ui/view-switch.js`) swaps the stage to a WebGL canvas; `viewer.js` and three.js
-  are only imported on first open. "2D map" / "Back to 2D" switch back. It's for exploring and editing, not export.
+- The 2D | 3D switch on the stage (`src/ui/view-switch.js`) swaps it to a WebGL canvas; `viewer.js` and three.js
+  are only imported on first open. It's for exploring and editing, not export.
 - Look: "slightly realistic" on purpose (the 2D map is the cartoony one). Procedural tileable textures
   (`textures.js` on `noise.js`: flagstones, planks, liquids, lava...; colour + bump + glow maps, no image files), PBR
   materials per terrain (`terrain-recipes.js`) tinted by the map style (`materials.js`), shadowed key light, flickering point lights from braziers,

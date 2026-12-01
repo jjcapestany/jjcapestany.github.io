@@ -23,6 +23,7 @@ import { initScreenshotControls, restoreSavedScreenshot } from "./ui/screenshot.
 import { initAutobuildPanel, syncControls as syncAutobuildControls } from "./ui/autobuild-panel.js";
 import { initPointer } from "./ui/pointer.js";
 import { initViewSwitch } from "./ui/view-switch.js";
+import { initHeaderMenu } from "./ui/header-menu.js";
 import { initLevelsPanel, syncLevelControls } from "./ui/levels-panel.js";
 import { initTemplates } from "./ui/templates.js";
 import { initChangelog } from "./ui/changelog.js";
@@ -70,6 +71,7 @@ initScreenshotControls();
 initAutobuildPanel();
 initPointer();
 initViewSwitch();
+initHeaderMenu();
 initLevelsPanel();
 initToolPanel();
 initPalettes();

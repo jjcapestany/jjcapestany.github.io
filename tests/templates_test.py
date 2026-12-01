@@ -23,7 +23,7 @@ with serve() as url, sync_playwright() as p:
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(url); pg.wait_for_timeout(400)
 
-    pg.click('#open-template'); pg.wait_for_selector('.template')
+    pg.click('#new-menu'); pg.click('#open-template'); pg.wait_for_selector('.template')
     cards = pg.locator('.template')
     check('the dialog lists the templates', cards.count() >= 1 and 'Molten Chasm' in cards.first.inner_text(),
           cards.first.inner_text())
@@ -38,11 +38,11 @@ with serve() as url, sync_playwright() as p:
     check('Cancel closes the dialog', pg.is_hidden('#dialog-overlay'))
 
     # The untouched starter room is replaced without asking; a map with work in it asks first.
-    pg.click('#open-template'); pg.wait_for_selector('.template'); cards.first.click(); pg.wait_for_timeout(300)
+    pg.click('#new-menu'); pg.click('#open-template'); pg.wait_for_selector('.template'); cards.first.click(); pg.wait_for_timeout(300)
     check('the starter room is replaced without asking', pg.is_hidden('#dialog-overlay')
           and pg.input_value('#map-title') == 'Molten Chasm', pg.input_value('#map-title'))
     pg.set_input_files('#open-map', files=[{'name': 'drowned-vault.json', 'mimeType': 'application/json', 'buffer': open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'drowned-vault.json'), 'rb').read()}]); pg.wait_for_timeout(500)
-    pg.click('#open-template'); pg.wait_for_selector('.template'); cards.first.click()
+    pg.click('#new-menu'); pg.click('#open-template'); pg.wait_for_selector('.template'); cards.first.click()
     check('picking one asks about the current map', pg.is_visible('#new-discard'))
     pg.click('#new-discard'); pg.wait_for_timeout(300)
     m = saved(pg)
@@ -50,8 +50,8 @@ with serve() as url, sync_playwright() as p:
           and m['style'] == 'molten' and sum(len(l['obj']) for l in m['levels']) == 62, m['title'])
     pg.click('#undo'); pg.wait_for_timeout(300)
     check('Undo brings the old map back', pg.input_value('#map-title') == 'The Drowned Vault', pg.input_value('#map-title'))
-    pg.click('#new-map'); pg.click('#new-discard'); pg.wait_for_timeout(300)
-    pg.click('#open-template'); pg.wait_for_selector('.template'); cards.first.click(); pg.wait_for_timeout(300)
+    pg.click('#new-menu'); pg.click('#new-map'); pg.click('#new-discard'); pg.wait_for_timeout(300)
+    pg.click('#new-menu'); pg.click('#open-template'); pg.wait_for_selector('.template'); cards.first.click(); pg.wait_for_timeout(300)
     check('from a blank map it opens without asking', pg.is_hidden('#dialog-overlay')
           and pg.input_value('#map-title') == 'Molten Chasm')
     pg.wait_for_timeout(600); pg.reload(); pg.wait_for_timeout(500)   # after the autosave (400 ms)

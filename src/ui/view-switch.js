@@ -1,5 +1,5 @@
 /**
- * Switches the stage between the 2D map and the 3D view. The 3D code (and three.js) is only
+ * Switches the stage between the 2D map and the 3D view (the 2D | 3D switch on the stage). The 3D code (and three.js) is only
  * downloaded the first time the 3D view is opened.
  */
 import { editor } from "../app/state.js";
@@ -19,13 +19,18 @@ function setShowing(on) {
   showing3d = on;
   byId("view3d").hidden = !on;
   byId("stage").classList.toggle("is-3d", on);
-  const button = byId("toggle-3d");
-  button.textContent = on ? "2D map" : "3D view";
-  button.classList.toggle("active", on);
+  for (const button of viewButtons()) {
+    const active = (button.dataset.view === "3d") === on;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
 }
 
+const viewButtons = () => byId("view-switch").querySelectorAll("button");
+
 export async function show3d() {
-  const button = byId("toggle-3d");
+  if (showing3d) return;
+  const button = byId("view-switch").querySelector('[data-view="3d"]');
   button.disabled = true;
   try {
     const module = await loadViewer();
@@ -52,6 +57,7 @@ export function show2d() {
 export const isShowing3d = () => showing3d;
 
 export function initViewSwitch() {
-  byId("toggle-3d").onclick = () => (showing3d ? show2d() : show3d());
-  byId("view3d-exit").onclick = show2d;
+  for (const button of viewButtons()) {
+    button.onclick = () => (button.dataset.view === "3d" ? show3d() : show2d());
+  }
 }

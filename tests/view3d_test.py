@@ -65,7 +65,7 @@ def main():
         pg.evaluate("t => localStorage.setItem('dmm.map', t)", showcase_map())
         pg.reload(); pg.wait_for_timeout(500)
 
-        pg.click('#toggle-3d'); pg.wait_for_timeout(3000)
+        pg.click('[data-view="3d"]'); pg.wait_for_timeout(3000)
         check('3D view opens', pg.is_visible('#view3d-canvas') and not pg.is_visible('#map-canvas'))
         img = shot(pg, 'showcase.png')
         check('3D view draws a scene', img.std() > 12, f'pixel std {img.std():.1f}')
@@ -117,7 +117,7 @@ def main():
         bimg = shot(pg, 'walk-b.png')
         check('walk mode looks and moves', np.abs(a - bimg).mean() > 2, f'mean change {np.abs(a - bimg).mean():.1f}')
 
-        pg.click('#view3d-exit'); pg.wait_for_timeout(400)
+        pg.click('[data-view="2d"]'); pg.wait_for_timeout(400)
         check('back to 2D', pg.is_visible('#map-canvas') and not pg.is_visible('#view3d-canvas'))
         check('no errors overall', not errs, errs[:3])
         b.close()

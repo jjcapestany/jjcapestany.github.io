@@ -23,19 +23,35 @@
         <button id="map-settings" title="Size, style and room height">Map settings</button>
       </div>
       <div class="actions">
-        <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-        <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
-        <button id="new-map">New</button>
-        <button id="open-template" title="Start from a ready-made map">Templates</button>
-        <label class="button"
-          >Open<input type="file" id="open-map" accept=".json,application/json" hidden
-        /></label>
-        <label class="button" title="Build a map from a picture of one"
-          >Screenshot<input type="file" id="screenshot-input" accept="image/*" hidden
-        /></label>
-        <button id="save-map">Save</button>
-        <button id="toggle-3d" title="Walk around and edit in 3D">3D view</button>
-        <button id="export-png" class="primary">Export PNG</button>
+        <div class="group">
+          <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+        </div>
+        <div class="group">
+          <div class="menu-wrap">
+            <button id="new-menu" aria-haspopup="menu" aria-expanded="false" aria-controls="new-menu-list">
+              New <span class="caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="menu" id="new-menu-list" role="menu" hidden>
+              <button id="new-map" role="menuitem">Blank map</button>
+              <button id="open-template" role="menuitem" title="Start from a ready-made map">
+                From a template…
+              </button>
+              <label class="button" role="menuitem" title="Trace a map from a picture of one"
+                >From a screenshot…<input type="file" id="screenshot-input" accept="image/*" hidden
+              /></label>
+            </div>
+          </div>
+          <label class="button" title="Open a saved map file (.json)"
+            >Open<input type="file" id="open-map" accept=".json,application/json" hidden
+          /></label>
+          <button id="save-map" title="Save the editable map file (.json)">Save map</button>
+        </div>
+        <div class="group">
+          <button id="export-png" class="primary" title="Save the map as a picture for your VTT">
+            Export PNG
+          </button>
+        </div>
       </div>
     </header>
 
@@ -45,10 +61,17 @@
       <section class="stage" id="stage">
         <canvas id="map-canvas" aria-label="Dungeon map"></canvas>
         <div class="status" id="status"></div>
-        <div class="zoom">
-          <button id="zoom-out" aria-label="Zoom out">−</button>
-          <button id="zoom-in" aria-label="Zoom in">+</button>
-          <button id="zoom-fit">Fit</button>
+        <div class="stage-controls">
+          <div class="zoom">
+            <button id="zoom-out" aria-label="Zoom out">−</button>
+            <button id="zoom-in" aria-label="Zoom in">+</button>
+            <button id="zoom-fit">Fit</button>
+          </div>
+          <div class="segmented view-switch" id="view-switch" role="group" aria-label="View">
+            <button data-view="2d" class="active" aria-pressed="true" title="Edit the map from above">
+              2D</button
+            ><button data-view="3d" aria-pressed="false" title="Walk around and edit in 3D">3D</button>
+          </div>
         </div>
         <div class="view3d" id="view3d" hidden>
           <canvas id="view3d-canvas" aria-label="3D view of the map"></canvas>
@@ -71,7 +94,6 @@
             <span class="info" tabindex="0" role="button" aria-label="3D controls"
               >i<span class="tip" role="tooltip" id="view3d-help"></span
             ></span>
-            <button id="view3d-exit">Back to 2D</button>
           </div>
         </div>
       </section>

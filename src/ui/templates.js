@@ -1,4 +1,4 @@
-/** The Templates button: pick a ready-made map (src/data/templates.js) to start from. */
+/** New ▾ → From a template…: pick a ready-made map (src/data/templates.js) to start from. */
 import { TEMPLATES } from "../data/templates.js";
 import { readMapFile } from "../map/map-file.js";
 import { levelCount } from "../map/levels.js";
