@@ -26,7 +26,8 @@ function column(world, x, y) {
       // A sunken floor hollows out the top of what is under it.
       const lowest = floor.climb ? floor.climb.low : floor.walk;
       if (floor.supported) spans[spans.length - 1][1] = Math.min(spans[spans.length - 1][1], lowest);
-      else spans.push([z - (floor.recipe.see ? 0.02 : SLAB), z]);
+      else if (floor.recipe.see) spans.push([z - 0.02, z]);
+      else spans.push([z - SLAB, Math.min(z, floor.walk)]);
     }
     if (world.layers[z].cells[i] === ROCK) {
       const last = spans[spans.length - 1];

@@ -24,14 +24,18 @@ export const SEA_DEPTH = 0.5;
 export const SLAB = 0.18;
 /** Most levels of rock under a floor a pit can sink into. */
 const MAX_SINK_LEVELS = 4;
+/** How far a liquid's surface lies under the floor around it, so the basin shows a rim. */
+export const LIQUID_DROP = 0.04;
 
 /**
  * A floor square:
  *   x, y, z      square and level
  *   terrain      its terrain (open air over rock counts as plain Floor), recipe its 3D recipe
  *   supported    rock under it (else it is a slab over open space)
- *   rim          the bottom of a pit's (or grate's) hollow; z when it has none
- *   liquid       how high a liquid fills up from the rim (0 for solid ground)
+ *   rim          the bottom of a pit's (or grate's) hollow, or a liquid's bed; z when it has none
+ *   liquid       how deep a liquid is (0 for solid ground): its basin sinks into the rock under
+ *                the floor, its surface just under the floor around it; over open space the
+ *                basin is as deep as the slab allows
  *   surface      the height you see on top
  *   walk         the height you stand at: on grates, on the bed of liquids, in pits
  *   climb        stairs or ramp (climbInfo + ramp), or null
@@ -41,10 +45,14 @@ function floorRecord(world, x, y, z, terrain) {
   let room = 0;
   while (supported && room < MAX_SINK_LEVELS && world.solid(x, y, z - 1 - room)) room++;
   const recipe = recipeFor(terrain);
-  const sink = supported ? Math.min(sinkOf(terrain), room - 0.05) : 0;
   const liquid = depthOf(terrain);
-  const rim = z - sink;
-  const surface = recipe.see ? z : rim + liquid;
+  let rim = z - (supported ? Math.min(sinkOf(terrain), room - 0.05) : 0);
+  let surface = recipe.see ? z : rim;
+  if (liquid) {
+    const deepest = supported ? room - 0.05 : SLAB - 0.05;
+    rim = z - Math.min(Math.max(liquid, LIQUID_DROP + 0.03), deepest);
+    surface = z - LIQUID_DROP;
+  }
   const floor = { x, y, z, terrain, recipe, supported, surface, rim, liquid, climb: null };
   const item = world.layers[z].obj[cellKey(x, y)];
   if (item && CLIMBING_OBJECTS.has(item.t)) {

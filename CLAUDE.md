@@ -40,7 +40,7 @@ a dot until this browser has opened its notes.
   (Save/Export, map file round trip), `python tests/templates_test.py [shots_dir]` (Templates dialog), `python tests/changelog_test.py [shots_dir]`
   (Patch notes), `python tests/view3d_test.py [shots_dir]` (3D view: every terrain/object renders, editing, walking;
   software WebGL), `python tests/levels_test.py [shots_dir]` (levels: carving, edits on the current level only,
-  no automatic levels, Height tool, open air, 2D darkening, liquids filling up, grates, level
+  no automatic levels, Height tool, open air, 2D darkening, liquids sinking into basins, grates, level
   switching, opening a multi-level map file, export; 3D stairs walking, doors/pillars fitting the ceiling, indoors/outdoors).
   Setup: `pip install playwright numpy pillow scipy && playwright install chromium`.
 
@@ -213,8 +213,10 @@ Tidy edges on that result changes 49 squares and gives 95.45%.
   `object-placement.js`, `glow-lights.js`, `walking.js` (`groundAt`). 1 unit = 1 square = 5 ft = one level, map y = world z, level z spans heights
   z..z+1 (the viewer shifts the group down by `base`, so ground is world 0). Rock squares are cubes with faces where
   they meet open space (walls in rock material, cut tops, ceilings underneath); floors sit on the cube below.
-  Liquids build *up* like a water block: they fill `depth` (recipe) above their floor (deep water 0.92 fills the
-  level, water 0.5, shallow 0.15) with liquid sides wherever the neighbour is lower. Pits sink into the cube below
+  Liquids sink like a pool (the user found build-up unintuitive): the surface sits `LIQUID_DROP` under the floor
+  around them and the basin goes `depth` (recipe) into the rock below (deep water 0.92, water 0.5, shallow 0.15;
+  over open space only as deep as the slab), with stone basin walls and no liquid sides, so a patch reads as one
+  pool and different liquids meet flush; walkers wade on the bed. Pits sink into the cube below
   (recipe `sink`, limited by the rock under them) with hollow walls. Grates (`see`) are alpha-cut bars (the height
   map is the alpha map) over a hollow, or straight over the level below. Web squares are plain floor with
   see-through cobweb sheets filling the space above them, up to the ceiling or 10 ft (`webs.js`; clicks pass through). Other floors over open space are slabs;

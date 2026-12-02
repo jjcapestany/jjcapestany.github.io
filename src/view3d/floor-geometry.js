@@ -1,7 +1,7 @@
 /**
  * Floors in 3D. A floor square sits on the cube below it, and then:
- *  - liquids fill up from their floor like a block of water (deep water fills the level), with
- *    liquid sides wherever they stand higher than their neighbours,
+ *  - liquids lie in a basin sunk into the cube below (deep water nearly a level deep), their
+ *    surface just under the floor around them, so a patch of them reads as one pool,
  *  - pits sink into the cube below, with walls around the hollow,
  *  - grates are see-through bars over a hollow, or straight over the level below,
  *  - with open space below, a floor is a thin slab (a bridge or balcony),
@@ -19,8 +19,9 @@ export function addFloorFaces(world, batches, rock, materialOf, bedMaterial) {
   for (const floor of world.floors) {
     if (!world.floorShown(floor.x, floor.y, floor.z)) continue;
     addSurface(world, batches, rock, floor, materialOf(floor.terrain), bedMaterial);
-    if (floor.supported) addHollowWalls(world, batches, rock, floor);
-    else if (!floor.recipe.see) addSlab(world, batches, rock, floor);
+    if (floor.liquid && !floor.climb) addBasinWalls(world, batches, rock, floor);
+    else if (floor.supported) addHollowWalls(world, batches, rock, floor);
+    if (!floor.supported && !floor.recipe.see) addSlab(world, batches, rock, floor);
   }
 }
 
@@ -34,16 +35,9 @@ function addSurface(world, batches, rock, floor, material, bedMaterial) {
     batches(material).add(...topQuad(x, y, x + 1, y + 1, z));
     if (supported) batches(rock.ceiling).add(...topQuad(x, y, x + 1, y + 1, rim));
   } else if (liquid) {
-    // A body of liquid standing on its floor: a dark bed under see-through ones, the surface on
-    // top, and liquid sides wherever the neighbour's ground or liquid is lower.
+    // A liquid in its basin: a dark bed under see-through ones, the surface just under the floor.
     if (recipe.opacity) batches(bedMaterial).add(...topQuad(x, y, x + 1, y + 1, rim + 0.002));
     batches(material).add(...topQuad(x, y, x + 1, y + 1, surface));
-    for (const [dx, dy] of SIDES) {
-      if (world.solid(x + dx, y + dy, z)) continue;
-      const next = world.floorAt(x + dx, y + dy, z);
-      const low = Math.max(rim, next?.liquid ? next.surface : next ? next.rim : rim);
-      if (low < surface - 1e-4) batches(material).add(...edgeQuad(x, y, dx, dy, low, surface, [dx, 0, dy]));
-    }
   } else {
     batches(material).add(...topQuad(x, y, x + 1, y + 1, surface));
   }
@@ -61,6 +55,19 @@ function addHollowWalls(world, batches, rock, floor) {
     else if (!world.solid(nx, ny, z - 1))
       continue; // that side is the face of the cube below
     else top = world.floorAt(nx, ny, z)?.rim ?? z;
+    if (top > rim + 1e-4) batches(rock.cliff).add(...edgeQuad(x, y, dx, dy, rim, top, [-dx, 0, -dy]));
+  }
+}
+
+/**
+ * The stone sides of a liquid's basin, from its bed up to the next square's floor (or bed): nothing
+ * between squares of the same depth, a step under the surface where a deeper liquid meets a shallower one.
+ */
+function addBasinWalls(world, batches, rock, floor) {
+  const { x, y, z, rim } = floor;
+  for (const [dx, dy] of SIDES) {
+    const next = world.floorAt(x + dx, y + dy, z);
+    const top = next && !next.climb ? Math.min(next.rim, z) : z;
     if (top > rim + 1e-4) batches(rock.cliff).add(...edgeQuad(x, y, dx, dy, rim, top, [-dx, 0, -dy]));
   }
 }

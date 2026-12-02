@@ -306,7 +306,7 @@ def main():
           const door = holders.find(c => c.userData.cell.x === 5);
           const box = new (await import('three')).Box3().setFromObject(pillar);
           const doorBox = new (await import('three')).Box3().setFromObject(door);
-          // Liquid faces: the water material's quads, and whether any are upright sides.
+          // Liquid faces: the water material's quads, and whether any are upright sides (there should be none).
           let waterTop = null, waterSide = false, grate = null;
           for (const mesh of s.group.children) {
             const mat = mesh.material;
@@ -315,7 +315,7 @@ def main():
             if (mat?.transparent && mat.userData?.flow) {
               for (let i = 0; i < pos.count; i++) {
                 if (nor.getY(i) > 0.9) waterTop = Math.max(waterTop ?? -9, pos.getY(i));
-                if (Math.abs(nor.getY(i)) < 0.1 && pos.getY(i) > 1.4) waterSide = true;
+                if (Math.abs(nor.getY(i)) < 0.1) waterSide = true;
               }
             }
             if (mat?.alphaTest > 0) grate = {alphaTest: mat.alphaTest, double: mat.side === 2};
@@ -329,8 +329,8 @@ def main():
         check('stairs climb smoothly from the ground to the ledge', up[0] == 0 and up[-1] == 1 and all(a <= b + 1e-6 for a, b in zip(up, up[1:])) and 0 < up[3] < 1, up)
         check('pillar reaches the 10 ft ceiling', abs(scene['pillarTop'] - 2) < 0.02, scene['pillarTop'])
         check('door walled up to the ceiling', abs(scene['doorTop'] - 2) < 0.02 and scene['doorParts'] == 2, scene)
-        check('water fills up from its floor, with water sides above the drop',
-              abs(scene['waterTop'] - 1.5) < 0.01 and scene['waterSide'] and scene['wade'] == 1, scene)
+        check('water lies in a basin just under its floor, with no water sides, and you wade on its bed',
+              abs(scene['waterTop'] - 0.96) < 0.01 and not scene['waterSide'] and abs(scene['wade'] - 0.5) < 0.01, scene)
         check('grates are see-through bars you can stand on', scene['grate'] == {'alphaTest': 0.5, 'double': True}
               and scene['onGrate'] == 1, scene)
 

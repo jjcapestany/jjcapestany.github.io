@@ -8,7 +8,7 @@
  *   c1, c2, c3      colours (hex); "floor" means the style's floor stone, "floor2" a lighter variant
  *   styleFloor      the painter and finish come from the map style's floor (style-looks.js)
  *   rough, metal    surface finish
- *   depth           liquids: how high they fill up from their floor, in squares (5 ft); 0.92 fills the level
+ *   depth           liquids: how deep their basin goes under the floor, in squares (5 ft); 0.92 is nearly a level
  *   sink            how far a hollow goes down into the rock under the floor (pits, under grates)
  *   see             see-through grating: the floor is the bars, with holes to what is below
  *   glow, glowK     emissive colour and strength
