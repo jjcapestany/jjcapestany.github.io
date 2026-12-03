@@ -21,6 +21,30 @@ export function part(geometry, material, x = 0, y = 0, z = 0) {
 }
 
 export const box = (w, h, d) => geo(`box${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
+/**
+ * A box whose texture coordinates are in world units (one texture tile per square), so a patterned
+ * texture like dressed stone keeps its block size on thin or long parts instead of being squeezed
+ * to fit each face.
+ */
+export const stoneBox = (w, h, d) =>
+  geo(`stoneBox${w},${h},${d}`, () => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    // BoxGeometry faces, 4 vertices each: +x, -x, +y, -y, +z, -z, as [u size, v size].
+    const sizes = [
+      [d, h],
+      [d, h],
+      [w, d],
+      [w, d],
+      [w, h],
+      [w, h],
+    ];
+    const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      const [su, sv] = sizes[Math.floor(i / 4)];
+      uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+    }
+    return g;
+  });
 export const cyl = (top, bottom, h, segments = 16, open = false) =>
   geo(
     `cyl${top},${bottom},${h},${segments},${open}`,

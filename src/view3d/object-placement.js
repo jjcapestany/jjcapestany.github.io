@@ -9,6 +9,7 @@ import { CLIMBING_OBJECTS, ROOM_NUMBER, TEXT_LABEL } from "../data/objects.js";
 import { parseCellKey } from "../map/squares.js";
 import { objectPose } from "../map/orientation.js";
 import { createObjectModel } from "./objects3d.js";
+import { SIDES, bottomQuad, createBatches, edgeQuad, topQuad } from "./quads.js";
 
 /** Height of each object model before fitting (measured once per type). */
 const modelHeights = new Map();
@@ -18,8 +19,31 @@ function modelHeight(type, model) {
 }
 
 /**
- * Doors and secret doors keep their own height (shrinking only to fit a low room) and get a lintel of
- * rock above them up to `top`, the lower of the ceiling and the walls beside them.
+ * A block of wall filling square (x, y) between heights y0 and y1 (in levels), in the scene's own
+ * coordinates, built from the same world-aligned faces as the rock walls so its texture runs on
+ * seamlessly from the walls beside it.
+ */
+function wallBlock(x, y, y0, y1, rock, owned) {
+  const batches = createBatches();
+  for (const [dx, dy] of SIDES) batches(rock.wall).add(...edgeQuad(x, y, dx, dy, y0, y1, [dx, 0, dy]));
+  batches(rock.ceiling).add(...bottomQuad(x, y, x + 1, y + 1, y0));
+  batches(rock.top).add(...topQuad(x, y, x + 1, y + 1, y1));
+  const block = new THREE.Group();
+  for (const [material, batch] of batches.entries()) {
+    const mesh = new THREE.Mesh(batch.geometry(), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    owned.push(mesh.geometry);
+    block.add(mesh);
+  }
+  block.userData.cell = { x, y, level: Math.floor(y0) };
+  return block;
+}
+
+/**
+ * Doors and secret doors are two levels tall (shrinking only to fit a low room) and get a lintel of
+ * wall above them up to `top`, the lower of the ceiling and the walls beside them. A secret door's
+ * slab is wall too, built with the lintel as one block. Returns the wall block (in scene
+ * coordinates, not the holder's), if any.
  */
 function fitDoor(world, type, model, holder, room, tall, pose, owned, rock) {
   const { x, y, level: z } = holder.userData.cell;
@@ -31,19 +55,17 @@ function fitDoor(world, type, model, holder, room, tall, pose, owned, rock) {
     world.wallHeight(x + sx, y + sy, z, limit),
   );
   const top = Math.min(room, sides || Math.min(room, tall));
-  // A secret door is a slab of wall, so it may fill a low opening exactly; a door keeps a gap.
-  const fit = type === "secret" ? top : room * 0.98;
-  if (tall > fit) model.scale.y = fit / tall;
+  // Both models are exactly two levels tall; a lower room squashes them to fit.
+  if (tall > room) model.scale.y = room / tall;
   const doorTop = tall * model.scale.y;
-  if (top - doorTop > 0.02) {
-    const lintel = new THREE.Mesh(
-      new THREE.BoxGeometry(1, top - doorTop, 0.5).translate(0, (top + doorTop) / 2, 0),
-      rock.wall,
-    );
-    lintel.castShadow = lintel.receiveShadow = true;
-    owned.push(lintel.geometry);
-    holder.add(lintel);
+  if (type === "secret") {
+    // The model keeps only its seams; the wall itself is world-aligned.
+    model.traverse((part) => {
+      if (part.userData.wallSlab) part.visible = false;
+    });
+    return wallBlock(x, y, z, z + Math.max(top, doorTop), rock, owned);
   }
+  return top - doorTop > 0.02 ? wallBlock(x, y, z + doorTop, z + top, rock, owned) : null;
 }
 
 /** Pillars and bars reach the ceiling, doors get wall above them, tall things shrink to fit. */
@@ -59,11 +81,10 @@ function fitObject(world, type, model, holder, pose, owned, rock) {
     model.scale.y = room / tall;
     return;
   }
-  if (type === "door" || type === "secret") {
-    fitDoor(world, type, model, holder, room, tall, pose, owned, rock);
-    return;
-  }
+  if (type === "door" || type === "secret")
+    return fitDoor(world, type, model, holder, room, tall, pose, owned, rock);
   if (tall > room * 0.96) model.scale.setScalar((room * 0.96) / tall);
+  return null;
 }
 
 /** The world position of a part that asked for a point light (userData.light), as a light spec. */
@@ -96,7 +117,8 @@ export function placeObjects(world, group, objectMats, rock, lights, owned) {
       holder.rotation.y = (-pose.quarterTurns * Math.PI) / 2;
       // Clicking any part of the object picks its square.
       holder.userData.cell = { x, y, level: z };
-      fitObject(world, item.t, model, holder, pose, owned, rock);
+      const wall = fitObject(world, item.t, model, holder, pose, owned, rock);
+      if (wall) group.add(wall);
       group.add(holder);
       holder.traverse((part) => {
         if (part.userData.anim) animated.push(part);

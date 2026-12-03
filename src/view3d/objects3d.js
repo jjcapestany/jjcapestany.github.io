@@ -8,7 +8,7 @@
  * userData.light ({ color, intensity, distance, priority, flicker }) to request a point light.
  */
 import * as THREE from "three";
-import { geo, part, box, cyl, sphere, cone, flame } from "./model-parts.js";
+import { geo, part, box, stoneBox, cyl, sphere, cone, flame } from "./model-parts.js";
 
 /** A hooded figure; `big` for bosses. */
 function figure(m, big) {
@@ -55,9 +55,10 @@ function figure(m, big) {
 const MODELS = {
   door(m) {
     const g = new THREE.Group();
-    for (const side of [-1, 1]) g.add(part(box(0.12, 1.8, 0.32), m.dressed, side * 0.47, 0.9, 0));
-    g.add(part(box(1.06, 0.16, 0.32), m.dressed, 0, 1.8, 0));
-    g.add(part(box(0.82, 1.72, 0.08), m.wood, 0, 0.86, 0));
+    // Exactly two levels tall (10 ft): the frame's top is at 2.
+    for (const side of [-1, 1]) g.add(part(stoneBox(0.12, 1.84, 0.32), m.dressed, side * 0.47, 0.92, 0));
+    g.add(part(stoneBox(1.06, 0.16, 0.32), m.dressed, 0, 1.92, 0));
+    g.add(part(box(0.82, 1.84, 0.08), m.wood, 0, 0.92, 0));
     for (const y of [0.35, 1.35]) g.add(part(box(0.84, 0.06, 0.1), m.iron, 0, y, 0));
     const ring = part(
       geo("doorRing", () => new THREE.TorusGeometry(0.05, 0.012, 6, 16)),
@@ -71,11 +72,15 @@ const MODELS = {
   },
   secret(m, rock) {
     const g = new THREE.Group();
-    g.add(part(box(1, 1.9, 0.5), rock.wall, 0, 0.95, 0));
-    // A faint seam gives it away to those who look closely.
-    g.add(part(box(0.02, 1.7, 0.52), m.leather, -0.32, 0.85, 0));
-    g.add(part(box(0.02, 1.7, 0.52), m.leather, 0.32, 0.85, 0));
-    g.add(part(box(0.66, 0.02, 0.52), m.leather, 0, 1.7, 0));
+    // A full block of wall two levels tall. In the scene, object-placement.js hides it and builds
+    // the wall from world-aligned faces so it matches the walls beside it.
+    const slab = part(box(1, 2, 1), rock.wall, 0, 1, 0);
+    slab.userData.wallSlab = true;
+    g.add(slab);
+    // A faint seam on each face gives it away to those who look closely.
+    g.add(part(box(0.02, 1.7, 1.02), m.leather, -0.32, 0.85, 0));
+    g.add(part(box(0.02, 1.7, 1.02), m.leather, 0.32, 0.85, 0));
+    g.add(part(box(0.66, 0.02, 1.02), m.leather, 0, 1.7, 0));
     return g;
   },
   bars(m) {
@@ -86,14 +91,14 @@ const MODELS = {
   },
   pillar(m) {
     const g = new THREE.Group();
-    g.add(part(box(0.72, 0.16, 0.72), m.dressed, 0, 0.08, 0));
+    g.add(part(stoneBox(0.72, 0.16, 0.72), m.dressed, 0, 0.08, 0));
     g.add(part(cyl(0.25, 0.29, 2.1, 20), m.stone, 0, 1.21, 0));
-    g.add(part(box(0.72, 0.16, 0.72), m.dressed, 0, 2.34, 0));
+    g.add(part(stoneBox(0.72, 0.16, 0.72), m.dressed, 0, 2.34, 0));
     return g;
   },
   statue(m) {
     const g = new THREE.Group();
-    g.add(part(box(0.72, 0.38, 0.72), m.dressed, 0, 0.19, 0));
+    g.add(part(stoneBox(0.72, 0.38, 0.72), m.dressed, 0, 0.19, 0));
     g.add(part(cyl(0.15, 0.26, 0.85, 14), m.stone, 0, 0.8, 0));
     const chest = part(box(0.48, 0.34, 0.24), m.stone, 0, 1.37, 0);
     g.add(chest);
@@ -144,7 +149,7 @@ const MODELS = {
   },
   altar(m) {
     const g = new THREE.Group();
-    g.add(part(box(0.95, 0.55, 0.55), m.dressed, 0, 0.275, 0));
+    g.add(part(stoneBox(0.95, 0.55, 0.55), m.dressed, 0, 0.275, 0));
     g.add(part(box(1.05, 0.08, 0.65), m.stone, 0, 0.59, 0));
     g.add(part(box(0.28, 0.42, 0.01), m.cloth, 0, 0.42, 0.33));
     g.add(part(box(0.28, 0.01, 0.66), m.cloth, 0, 0.635, 0));
@@ -162,7 +167,7 @@ const MODELS = {
   mob: (m) => figure(m, false),
   portal(m) {
     const g = new THREE.Group();
-    g.add(part(box(1, 0.1, 0.34), m.dressed, 0, 0.05, 0));
+    g.add(part(stoneBox(1, 0.1, 0.34), m.dressed, 0, 0.05, 0));
     const ring = part(
       geo("portalRing", () => new THREE.TorusGeometry(0.42, 0.06, 12, 40)),
       m.portalRing,

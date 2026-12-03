@@ -1,7 +1,7 @@
 /** Object drawing. Objects are drawn centred on their square, on top of the terrain. */
 import { CELL, FONT } from "../constants.js";
 import { MAP_STYLES, PRINT_STYLE } from "../data/map-styles.js";
-import { dot, star } from "./canvas-utils.js";
+import { dot } from "./canvas-utils.js";
 
 /**
  * Painters per object type, each drawing in its base orientation (drawObject rotates the canvas for
@@ -11,6 +11,18 @@ import { dot, star } from "./canvas-utils.js";
  *   bar(length, thickness) [x, y, w, h] of an east-west bar centred in the square
  * Stroke is preset to the style's ink at width 2, fill to the floor colour.
  */
+/** Fills a pair of curved horns rising from either side of (cx, cy). */
+function horns(ctx, cx, cy, spread, length) {
+  for (const k of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + k * (spread - 3), cy);
+    ctx.quadraticCurveTo(cx + k * (spread + 5), cy - length * 0.4, cx + k * (spread + 3), cy - length);
+    ctx.quadraticCurveTo(cx + k * (spread + 1), cy - length * 0.45, cx + k * (spread - 7), cy - 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 const OBJECT_PAINTERS = {
   door(ctx, { bar }) {
     const r = bar(26, 10);
@@ -43,10 +55,30 @@ const OBJECT_PAINTERS = {
     ctx.fillStyle = style.ink;
     dot(ctx, cx, cy, 9);
   },
-  statue(ctx, { style, cx, cy }) {
-    star(ctx, cx, cy, 12, 5);
-    ctx.fillStyle = style.ink;
+  statue(ctx, { style, cx, cy, poly }) {
+    // An obelisk on a base, seen from the side, its right face in shade.
+    ctx.lineJoin = "round";
+    ctx.fillRect(cx - 10, cy + 8, 20, 4);
+    ctx.strokeRect(cx - 10, cy + 8, 20, 4);
+    poly([
+      [-5, 8],
+      [-3.5, -8],
+      [0, -12],
+      [3.5, -8],
+      [5, 8],
+    ]);
     ctx.fill();
+    ctx.stroke();
+    poly([
+      [0, -12],
+      [3.5, -8],
+      [5, 8],
+      [0, 8],
+    ]);
+    ctx.fillStyle = style.ink;
+    ctx.globalAlpha = 0.35;
+    ctx.fill();
+    ctx.globalAlpha = 1;
   },
   chest(ctx, { style, cx, cy }) {
     ctx.fillStyle = style.gold;
@@ -76,23 +108,41 @@ const OBJECT_PAINTERS = {
     ctx.fillRect(cx - 1.5, cy - 4, 3, 8);
     ctx.fillRect(cx - 4, cy - 1.5, 8, 3);
   },
-  boss(ctx, { style, cx, cy }) {
+  boss(ctx, { style, cx, cy, poly }) {
+    // A horned skull: the monster's head, bigger and meaner.
     ctx.fillStyle = style.danger;
-    dot(ctx, cx, cy - 2, 10);
-    ctx.fillRect(cx - 6, cy + 4, 12, 7);
+    horns(ctx, cx, cy - 3, 7, 11);
+    dot(ctx, cx, cy - 1, 8.5);
+    ctx.fillRect(cx - 5.5, cy + 4, 11, 7);
     ctx.fillStyle = style.floor;
-    dot(ctx, cx - 4, cy - 2, 2.8);
-    dot(ctx, cx + 4, cy - 2, 2.8);
-    ctx.fillRect(cx - 1, cy + 6, 2, 5);
+    dot(ctx, cx - 3.8, cy - 1, 2.6);
+    dot(ctx, cx + 3.8, cy - 1, 2.6);
+    poly([
+      [0, 2.5],
+      [-1.6, 5],
+      [1.6, 5],
+    ]);
+    ctx.fill();
+    for (const dx of [-2.5, 0, 2.5]) ctx.fillRect(cx + dx - 0.6, cy + 7.5, 1.2, 3.5);
   },
-  mob(ctx, { style, cx, cy }) {
-    ctx.strokeStyle = style.danger;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 8, 0, 7);
-    ctx.stroke();
+  mob(ctx, { style, cx, cy, poly }) {
+    // A small horned head with slanted eyes.
     ctx.fillStyle = style.danger;
-    dot(ctx, cx, cy, 3);
+    horns(ctx, cx, cy - 1, 6, 10);
+    dot(ctx, cx, cy + 3, 7.5);
+    ctx.fillStyle = style.floor;
+    poly([
+      [-5, 1],
+      [-1.2, 3],
+      [-4.5, 4],
+    ]);
+    ctx.fill();
+    poly([
+      [5, 1],
+      [1.2, 3],
+      [4.5, 4],
+    ]);
+    ctx.fill();
   },
   portal(ctx, { style, cx, cy, print }) {
     const pc = print ? style.ink : "#8a4fe0";
@@ -237,7 +287,8 @@ const OBJECT_PAINTERS = {
 };
 
 /** Objects drawn upright whatever their turns (the secret door's "S" would be unreadable sideways). */
-const ALWAYS_UPRIGHT = new Set(["secret"]);
+// Letters and side-view figures would read wrong lying on their side.
+const ALWAYS_UPRIGHT = new Set(["secret", "statue", "boss", "mob"]);
 
 /**
  * Draws an object at grid position (x, y), turned `quarterTurns` clockwise around the square's centre
