@@ -8,6 +8,19 @@
  */
 export const CHANGELOG = [
   {
+    version: "1.3",
+    date: "2026-12-02",
+    title: "Doors and depths",
+    notes: [
+      "New template: The Shattered Core, a seven-level cave around a chasm and a sunken heart.",
+      "Tideheart Sanctum is rebuilt around a spiral-stair atrium and a terrace over the abyss; Molten Chasm and Redmourn Abbey got a polish pass.",
+      "Templates open on the level that shows them best.",
+      "3D: water, lava and other liquids now sit sunk in pools instead of building up.",
+      "New icons for statues (an obelisk), monsters and bosses.",
+      "3D: doors fill a 10 ft opening, the wall above doors lines up with the walls around it, and secret doors finally blend in.",
+    ],
+  },
+  {
     version: "1.2",
     date: "2026-11-30",
     title: "Sky, sea and stone",
