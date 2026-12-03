@@ -14,7 +14,7 @@ export const TEMPLATES = [
   {
     name: "Tideheart Sanctum",
     description:
-      "Far beneath the waves, a temple to a drowned god still holds its air. An old lift rises from its flooded shrines to the throne hall above, and the one who sits there has been waiting for the tide to turn.",
+      "Far beneath the waves, a temple to a drowned god still holds its air. A sea witch guards the lower halls, a great stair winds up the atrium wall, and on the terrace above the abyss the sanctum's lord sits waiting for something vast to rise from the deep.",
     load: () => import("./templates/tideheart-sanctum.js"),
   },
   {
