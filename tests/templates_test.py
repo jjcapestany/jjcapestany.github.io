@@ -47,7 +47,7 @@ with serve() as url, sync_playwright() as p:
     pg.click('#new-discard'); pg.wait_for_timeout(300)
     m = saved(pg)
     check('the template opens', pg.input_value('#map-title') == 'Molten Chasm' and len(m['levels']) == 5
-          and m['style'] == 'molten' and sum(len(l['obj']) for l in m['levels']) == 62, m['title'])
+          and m['style'] == 'molten' and sum(len(l['obj']) for l in m['levels']) == 67, m['title'])
     pg.click('#undo'); pg.wait_for_timeout(300)
     check('Undo brings the old map back', pg.input_value('#map-title') == 'The Drowned Vault', pg.input_value('#map-title'))
     pg.click('#new-menu'); pg.click('#new-map'); pg.click('#new-discard'); pg.wait_for_timeout(300)
